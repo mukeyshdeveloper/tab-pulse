@@ -1,0 +1,95 @@
+/* Reuses dashboard.css tokens; this file only adds welcome-page-specific layout. */
+
+body {
+  display: flex;
+  justify-content: center;
+}
+
+.welcome {
+  max-width: 720px;
+  width: 100%;
+  padding: 56px 24px 64px;
+}
+
+.welcome__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+
+.welcome__brand-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.welcome__headline {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0 0 12px;
+  letter-spacing: -0.01em;
+}
+
+.welcome__sub {
+  font-size: 15px;
+  color: #8A8F98;
+  line-height: 1.6;
+  margin: 0 0 36px;
+  max-width: 520px;
+}
+
+.welcome__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 36px;
+}
+
+@media (max-width: 600px) {
+  .welcome__grid { grid-template-columns: 1fr; }
+  .welcome__headline { font-size: 26px; }
+}
+
+.welcome__card {
+  background: #1C2026;
+  border: 1px solid #2A2F37;
+  border-radius: 10px;
+  padding: 18px 18px 20px;
+}
+
+.welcome__card-icon {
+  font-size: 18px;
+  color: #F29A3C;
+  margin-bottom: 10px;
+}
+
+.welcome__card h2 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.welcome__card p {
+  font-size: 13px;
+  color: #8A8F98;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.welcome__actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.welcome__link {
+  font-size: 12.5px;
+  color: #8A8F98;
+  text-decoration: underline;
+}
+.welcome__link:hover {
+  color: #E8E6E1;
+}

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tab Pulse — Privacy Policy</title>
+  <link rel="stylesheet" href="../dashboard/dashboard.css" />
+  <link rel="stylesheet" href="privacy.css" />
+</head>
+<body>
+  <div class="policy">
+    <div class="welcome__brand">
+      <span class="brand__mark"></span>
+      <span class="welcome__brand-name">Tab Pulse — Privacy Policy</span>
+    </div>
+    <p class="policy__updated">Last updated: June 22, 2026</p>
+
+    <h2>Summary</h2>
+    <p>Tab Pulse stores all of its data locally, on your device, using Chrome's built-in
+      <code>chrome.storage.local</code> API. Tab Pulse does not operate any server, does not transmit your browsing data
+      anywhere, and does not share data with any third party.</p>
+
+    <h2>What Tab Pulse collects</h2>
+    <p>To provide its tab and site statistics, Tab Pulse records, locally on your device only:</p>
+    <ul>
+      <li>The number of browser tabs you open and close, and the time of day each tab opens.</li>
+      <li>The peak number of tabs open concurrently, per day.</li>
+      <li>The domain name (e.g. <code>example.com</code>) of sites you visit, and how many times you visit each one.
+      </li>
+      <li>The amount of time a given domain's tab is active, focused, and in use (idle time and background-tab time are
+        not counted).</li>
+      <li>Any domains you choose to exclude from future site tracking.</li>
+    </ul>
+    <p>Tab Pulse does not record full URLs, page titles, page content, form input, search queries, or any data typed
+      into pages. Only the domain portion of a URL is stored.</p>
+
+    <h2>What Tab Pulse does not do</h2>
+    <ul>
+      <li>It does not send any browsing data to a server — there is no backend, analytics service, or remote logging of
+        any kind for this data.</li>
+      <li>It does not sell or share data with advertisers or any third party.</li>
+      <li>It does not track tabs in Incognito windows.</li>
+      <li>It does not inject code into the pages you visit.</li>
+    </ul>
+
+    <h2>Network requests</h2>
+    <p>Tab Pulse does not make network requests for analytics, tracking, remote storage, remote code, or site icons.
+      Browsing statistics remain on your device.</p>
+
+    <h2>Data storage and retention</h2>
+    <p>All statistics are stored using <code>chrome.storage.local</code>, which keeps data on your device and tied to
+      your Chrome profile. Tab Pulse does not use <code>chrome.storage.sync</code> and does not back up or sync your
+      data to any account or cloud service.</p>
+    <p>You can permanently delete all stored data at any time from the dashboard's "Clear all data" control.
+      Uninstalling the extension also removes all of its stored data from your device.</p>
+
+    <h2>Permissions Tab Pulse requests, and why</h2>
+    <ul>
+      <li><strong>storage</strong> — to save your statistics locally on your device.</li>
+      <li><strong>tabs</strong> — to detect when tabs are opened, closed, switched, or navigated, to read the URL of
+        the active tab so its domain can be recorded, and to close tabs for a domain when you explicitly use that
+        dashboard or popup action.</li>
+      <li><strong>alarms</strong> — to periodically save active-time tracking progress so that no more than about 30
+        seconds of data are ever lost if the browser restarts the extension's background process.</li>
+      <li><strong>idle</strong> — to detect when you're away from your computer, so idle time is never counted as active
+        time on a site.</li>
+    </ul>
+
+    <h2>Changes to this policy</h2>
+    <p>If this policy changes, the "Last updated" date above will change, and a new version will be published with the
+      corresponding extension update.</p>
+
+    <h2>Contact</h2>
+    <p>For questions about this policy, contact the developer through the support contact listed on the Chrome Web Store
+      listing for Tab Pulse.</p>
+  </div>
+</body>
+</html>

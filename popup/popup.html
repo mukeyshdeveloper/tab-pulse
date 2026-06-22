@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Tab Pulse</title>
+<link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup">
+    <header class="popup__header">
+      <div class="brand">
+        <span class="brand__mark"></span>
+        <span class="brand__name">Tab Pulse</span>
+      </div>
+      <button class="icon-btn" id="openDashboard" title="Open full dashboard">⤢</button>
+    </header>
+
+    <section class="rings-section">
+      <svg id="ringsChart" viewBox="0 0 200 200" class="rings-chart"></svg>
+      <div class="rings-center">
+        <div class="rings-center__num" id="todayTabCount">0</div>
+        <div class="rings-center__label">tabs today</div>
+      </div>
+    </section>
+
+    <section class="stat-row">
+      <div class="stat">
+        <div class="stat__num" id="statMaxConcurrent">0</div>
+        <div class="stat__label">peak open</div>
+      </div>
+      <div class="stat">
+        <div class="stat__num" id="statSitesVisited">0</div>
+        <div class="stat__label">sites visited</div>
+      </div>
+      <div class="stat">
+        <div class="stat__num" id="statActiveTime">0m</div>
+        <div class="stat__label">active time</div>
+      </div>
+    </section>
+
+    <section class="top-sites">
+      <div class="section-label">Top sites today</div>
+      <ul id="topSitesList" class="site-list"></ul>
+      <div id="emptyState" class="empty-state" hidden>No activity yet today. Browse a bit, then check back.</div>
+    </section>
+
+    <footer class="popup__footer">
+      <button class="text-btn" id="openDashboardFooter">View full dashboard →</button>
+    </footer>
+  </div>
+  <script src="../lib/storage.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

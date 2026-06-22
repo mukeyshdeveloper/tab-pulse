@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Welcome to Tab Pulse</title>
+  <link rel="stylesheet" href="../dashboard/dashboard.css" />
+  <link rel="stylesheet" href="welcome.css" />
+</head>
+<body>
+  <div class="welcome">
+    <div class="welcome__brand">
+      <span class="brand__mark"></span>
+      <span class="welcome__brand-name">Tab Pulse</span>
+    </div>
+
+    <h1 class="welcome__headline">Your browsing stats, kept on this device.</h1>
+    <p class="welcome__sub">Tab Pulse counts tabs and tracks active time per site so you can see your own patterns —
+      nothing more.</p>
+
+    <div class="welcome__grid">
+      <div class="welcome__card">
+        <div class="welcome__card-icon">◔</div>
+        <h2>What it tracks</h2>
+        <p>Tabs opened/closed, peak concurrent tabs, which domains you visit, and how long each one stays active in
+          focus.</p>
+      </div>
+      <div class="welcome__card">
+        <div class="welcome__card-icon">⌂</div>
+        <h2>Where it stays</h2>
+        <p>Everything is written to this browser's local storage. Tab Pulse makes no network requests with your browsing
+          data — ever.</p>
+      </div>
+      <div class="welcome__card">
+        <div class="welcome__card-icon">⏱</div>
+        <h2>How "active time" works</h2>
+        <p>Time only accrues while a tab is focused, its window is focused, and you're not idle. Background tabs don't
+          rack up time.</p>
+      </div>
+      <div class="welcome__card">
+        <div class="welcome__card-icon">⊘</div>
+        <h2>You're in control</h2>
+        <p>Clear all stored data any time from the dashboard. Uninstalling the extension deletes everything immediately.
+        </p>
+      </div>
+    </div>
+
+    <div class="welcome__actions">
+      <button class="btn-primary" id="openDashboardBtn">Open the dashboard</button>
+      <a class="welcome__link" href="privacy.html">Read the full privacy policy</a>
+    </div>
+  </div>
+  <script src="welcome.js"></script>
+</body>
+</html>

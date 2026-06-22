@@ -1,0 +1,276 @@
+/* ===== Tab Pulse — design tokens =====
+   Color:
+     --bg:        #14171C   base background, near-black slate
+     --surface:   #1C2026   raised panels
+     --line:      #2A2F37   hairline borders
+     --ink:       #E8E6E1   primary text, warm off-white
+     --ink-dim:   #8A8F98   secondary text
+     --accent:    #F29A3C   warm amber — the one accent color
+     --accent-dim:#F29A3C33 amber at low opacity, for fills/rings track
+   Type:
+     display/body: Inter (clean, neutral sans for labels/UI)
+     data:         "IBM Plex Mono" (numbers read as data, not prose)
+*/
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  width: 380px;
+  background: #14171C;
+  color: #E8E6E1;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.popup {
+  display: flex;
+  flex-direction: column;
+}
+
+.popup__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand__mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #F29A3C;
+  box-shadow: 0 0 0 3px rgba(242, 154, 60, 0.18);
+}
+
+.brand__name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.icon-btn {
+  background: transparent;
+  border: 1px solid #2A2F37;
+  color: #8A8F98;
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s, color 0.15s;
+}
+.icon-btn:hover {
+  border-color: #F29A3C;
+  color: #F29A3C;
+}
+.icon-btn:focus-visible, .text-btn:focus-visible, button:focus-visible {
+  outline: 2px solid #F29A3C;
+  outline-offset: 2px;
+}
+
+.rings-section {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 0 8px;
+}
+
+.rings-chart {
+  width: 168px;
+  height: 168px;
+}
+
+.rings-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.rings-center__num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 30px;
+  font-weight: 600;
+  color: #E8E6E1;
+  line-height: 1;
+}
+
+.rings-center__label {
+  font-size: 10.5px;
+  color: #8A8F98;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 4px;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1px;
+  background: #2A2F37;
+  margin: 6px 16px 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.stat {
+  background: #1C2026;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.stat__num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 17px;
+  font-weight: 600;
+  color: #E8E6E1;
+}
+
+.stat__label {
+  font-size: 10px;
+  color: #8A8F98;
+  margin-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.top-sites {
+  padding: 16px 16px 6px;
+}
+
+.section-label {
+  font-size: 11px;
+  color: #8A8F98;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+}
+
+.site-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.site-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.site-row__favicon {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #2A2F37;
+  color: #F29A3C;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.site-row__name {
+  flex: 1;
+  font-size: 12.5px;
+  color: #E8E6E1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-row__bar-track {
+  width: 48px;
+  height: 4px;
+  background: #2A2F37;
+  border-radius: 2px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.site-row__bar-fill {
+  height: 100%;
+  background: #F29A3C;
+  border-radius: 2px;
+}
+
+.site-row__time {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: #8A8F98;
+  width: 42px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.site-row__action {
+  background: transparent;
+  border: none;
+  color: #8A8F98;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 2px 0;
+  flex-shrink: 0;
+}
+
+.site-row__action:hover {
+  color: #F29A3C;
+}
+
+.empty-state {
+  font-size: 12px;
+  color: #8A8F98;
+  text-align: center;
+  padding: 18px 8px 8px;
+  line-height: 1.5;
+}
+
+.popup__footer {
+  padding: 12px 16px 16px;
+  display: flex;
+  justify-content: center;
+}
+
+.text-btn {
+  background: transparent;
+  border: none;
+  color: #F29A3C;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 6px 8px;
+}
+.text-btn:hover {
+  text-decoration: underline;
+}
+
+.ring-track {
+  fill: none;
+  stroke: #2A2F37;
+}
+
+.ring-fill {
+  fill: none;
+  stroke: #F29A3C;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s ease;
+}

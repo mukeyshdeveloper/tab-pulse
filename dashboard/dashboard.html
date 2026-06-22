@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tab Pulse — Dashboard</title>
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="page__header">
+      <div class="brand">
+        <span class="brand__mark"></span>
+        <h1 class="brand__name">Tab Pulse</h1>
+      </div>
+      <nav class="range-tabs" id="rangeTabs">
+        <button class="range-tab is-active" data-range="day">Today</button>
+        <button class="range-tab" data-range="week">This week</button>
+        <button class="range-tab" data-range="month">This month</button>
+        <button class="range-tab" data-range="custom">Custom</button>
+      </nav>
+      <div class="header-actions">
+        <button class="btn-secondary" id="exportJsonBtn">Export JSON</button>
+        <button class="btn-secondary" id="exportCsvBtn">Export CSV</button>
+        <button class="btn-danger" id="clearDataBtn">Clear all data</button>
+      </div>
+    </header>
+
+    <div class="custom-range" id="customRange" hidden>
+      <label>From <input type="date" id="customFrom" /></label>
+      <label>To <input type="date" id="customTo" /></label>
+      <button class="btn-primary" id="applyCustomRange">Apply</button>
+    </div>
+
+    <div class="modal-overlay" id="clearDataModal" hidden>
+      <div class="modal">
+        <h2 class="modal__title">Clear all data?</h2>
+        <p class="modal__body">This permanently deletes every tab and site statistic Tab Pulse has recorded on this
+          device. This can't be undone.</p>
+        <div class="modal__actions">
+          <button class="btn-secondary" id="cancelClearData">Cancel</button>
+          <button class="btn-danger" id="confirmClearData">Delete everything</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="page__main">
+      <section class="panel settings-panel">
+        <div class="panel__head">
+          <span class="panel__title">Excluded sites</span>
+        </div>
+        <div class="exclude-form">
+          <input type="text" id="excludeDomainInput" placeholder="example.com" />
+          <button class="btn-primary" id="addExcludeBtn">Add</button>
+        </div>
+        <div id="excludeList" class="exclude-list"></div>
+      </section>
+
+      <section class="kpi-row">
+        <div class="kpi">
+          <div class="kpi__num" id="kpiTabsOpened">0</div>
+          <div class="kpi__label">tabs opened</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi__num" id="kpiPeak">0</div>
+          <div class="kpi__label">peak concurrent</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi__num" id="kpiSites">0</div>
+          <div class="kpi__label">sites visited</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi__num" id="kpiActiveTime">0h</div>
+          <div class="kpi__label">active time</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi__num" id="kpiAvgPerDay">0</div>
+          <div class="kpi__label">avg tabs / day</div>
+        </div>
+      </section>
+
+      <section class="insight-row" id="insightRow"></section>
+
+      <section class="panel">
+        <div class="panel__head">
+          <span class="panel__title">Tabs opened over time</span>
+        </div>
+        <svg id="barChart" class="bar-chart" viewBox="0 0 760 220" preserveAspectRatio="none"></svg>
+      </section>
+
+      <div class="two-col">
+        <section class="panel">
+          <div class="panel__head">
+            <span class="panel__title">Most visited sites</span>
+            <div class="sort-toggle" id="sortToggle">
+              <button class="sort-toggle__btn is-active" data-sort="activeMs">By time</button>
+              <button class="sort-toggle__btn" data-sort="visits">By visits</button>
+            </div>
+          </div>
+          <table class="site-table">
+            <thead>
+              <tr>
+                <th></th>
+                <th>Site</th>
+                <th>Visits</th>
+                <th>Active time</th>
+                <th></th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="siteTableBody"></tbody>
+          </table>
+          <div id="dashEmptyState" class="empty-state" hidden>No browsing activity recorded for this range yet.</div>
+        </section>
+
+        <section class="panel">
+          <div class="panel__head">
+            <span class="panel__title">Activity by hour of day</span>
+          </div>
+          <svg id="hourChart" class="hour-chart" viewBox="0 0 360 220" preserveAspectRatio="none"></svg>
+        </section>
+      </div>
+    </main>
+
+    <footer class="page__footer">
+      All data stays on this device — Tab Pulse never sends browsing data anywhere.
+      · <a href="../onboarding/privacy.html" class="footer-link">Privacy policy</a>
+    </footer>
+  </div>
+  <script src="../lib/storage.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>
