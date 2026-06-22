@@ -7,6 +7,37 @@ let currentRange = 'day';
 let currentSort = 'activeMs';
 let cachedData = null;
 
+const CATEGORY_RULES = [
+  {
+    name: 'Social',
+    match: ['facebook.com', 'instagram.com', 'x.com', 'twitter.com', 'linkedin.com', 'reddit.com', 'tiktok.com', 'threads.net', 'snapchat.com'],
+  },
+  {
+    name: 'Productive',
+    match: ['docs.google.com', 'drive.google.com', 'calendar.google.com', 'notion.so', 'slack.com', 'trello.com', 'asana.com', 'figma.com', 'canva.com', 'linear.app'],
+  },
+  {
+    name: 'Dev',
+    match: ['github.com', 'gitlab.com', 'stackoverflow.com', 'developer.mozilla.org', 'developer.chrome.com', 'npmjs.com', 'vercel.com', 'localhost'],
+  },
+  {
+    name: 'Entertainment',
+    match: ['youtube.com', 'netflix.com', 'primevideo.com', 'hotstar.com', 'spotify.com', 'twitch.tv', 'disneyplus.com'],
+  },
+  {
+    name: 'Shopping',
+    match: ['amazon.', 'flipkart.com', 'ebay.', 'etsy.com', 'myntra.com', 'shopify.com'],
+  },
+  {
+    name: 'News',
+    match: ['news.', 'nytimes.com', 'bbc.', 'cnn.com', 'theguardian.com', 'reuters.com', 'bloomberg.com', 'medium.com'],
+  },
+  {
+    name: 'Finance',
+    match: ['bank', 'paypal.com', 'stripe.com', 'wise.com', 'coinbase.com', 'zerodha.com', 'groww.in', 'tradingview.com'],
+  },
+];
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => {
     const entities = {
@@ -82,9 +113,41 @@ async function loadAndRender() {
   renderKPIs(summary, keys.length);
   renderInsights(summary, keys.length, data);
   renderBarChart(summary);
+  renderCategoryChart(summary);
   renderHourChart(summary);
   renderSiteTable(summary);
   renderExclusions(data);
+}
+
+function categoryForDomain(domain) {
+  const normalized = (domain || '').toLowerCase();
+  const rule = CATEGORY_RULES.find((category) =>
+    category.match.some((pattern) => normalized.includes(pattern)),
+  );
+  return rule ? rule.name : 'Other';
+}
+
+function categorySummary(summary) {
+  const categories = {};
+  Object.entries(summary.sites).forEach(([domain, stats]) => {
+    const name = categoryForDomain(domain);
+    if (!categories[name]) {
+      categories[name] = {
+        name,
+        sites: 0,
+        visits: 0,
+        activeMs: 0,
+      };
+    }
+    categories[name].sites += 1;
+    categories[name].visits += stats.visits || 0;
+    categories[name].activeMs += stats.activeMs || 0;
+  });
+  return Object.values(categories).sort((a, b) => {
+    const aScore = a.activeMs || a.visits;
+    const bScore = b.activeMs || b.visits;
+    return bScore - aScore;
+  });
 }
 
 function sumTabsForKeys(data, keys) {
@@ -224,20 +287,25 @@ function renderBarChart(summary) {
 
   const n = days.length;
   const gap = n > 40 ? 1 : n > 20 ? 3 : 6;
-  const barW = Math.max(2, (plotW - gap * (n - 1)) / n);
+  const rawBarW = (plotW - gap * (n - 1)) / n;
+  const barW = Math.max(2, Math.min(rawBarW, n <= 1 ? 42 : n <= 7 ? 54 : 90));
+  const groupW = barW * n + gap * Math.max(0, n - 1);
+  const startX = padding.left + Math.max(0, (plotW - groupW) / 2);
 
   days.forEach((d, i) => {
-    const x = padding.left + i * (barW + gap);
+    const x = startX + i * (barW + gap);
     const barH = (d.tabsOpened / max) * plotH;
 
-    const track = document.createElementNS(ns, 'rect');
-    track.setAttribute('x', x);
-    track.setAttribute('y', padding.top);
-    track.setAttribute('width', barW);
-    track.setAttribute('height', plotH);
-    track.setAttribute('class', 'bar-track');
-    track.setAttribute('rx', 2);
-    svg.appendChild(track);
+    if (n > 1) {
+      const track = document.createElementNS(ns, 'rect');
+      track.setAttribute('x', x);
+      track.setAttribute('y', padding.top);
+      track.setAttribute('width', barW);
+      track.setAttribute('height', plotH);
+      track.setAttribute('class', 'bar-track');
+      track.setAttribute('rx', 2);
+      svg.appendChild(track);
+    }
 
     const bar = document.createElementNS(ns, 'rect');
     bar.setAttribute('x', x);
@@ -251,6 +319,15 @@ function renderBarChart(summary) {
     bar.appendChild(title);
     svg.appendChild(bar);
 
+    if (d.tabsOpened > 0) {
+      const valueLabel = document.createElementNS(ns, 'text');
+      valueLabel.setAttribute('x', x + barW / 2);
+      valueLabel.setAttribute('y', Math.max(12, padding.top + plotH - barH - 6));
+      valueLabel.setAttribute('class', 'bar-value-label');
+      valueLabel.textContent = d.tabsOpened;
+      svg.appendChild(valueLabel);
+    }
+
     const labelEvery = Math.max(1, Math.ceil(n / 10));
     if (i % labelEvery === 0 || i === n - 1) {
       const label = document.createElementNS(ns, 'text');
@@ -261,6 +338,39 @@ function renderBarChart(summary) {
       svg.appendChild(label);
     }
   });
+}
+
+function renderCategoryChart(summary) {
+  const container = document.getElementById('categoryChart');
+  const categories = categorySummary(summary);
+  if (categories.length === 0) {
+    container.innerHTML = '<div class="empty-state">No categorized activity for this range yet.</div>';
+    return;
+  }
+  const maxValue = Math.max(
+    1,
+    ...categories.map((category) => category.activeMs || category.visits),
+  );
+  container.innerHTML = categories
+    .map((category) => {
+      const value = category.activeMs || category.visits;
+      const pct = Math.max(4, Math.round((value / maxValue) * 100));
+      return `
+        <div class="category-row">
+          <div class="category-row__head">
+            <span class="category-row__name">${escapeHtml(category.name)}</span>
+            <span class="category-row__meta">
+              <span>${category.sites} sites</span>
+              <span>${category.visits} visits</span>
+              <span>${formatDuration(category.activeMs)}</span>
+            </span>
+          </div>
+          <div class="category-row__track">
+            <div class="category-row__fill" style="width:${pct}%"></div>
+          </div>
+        </div>`;
+    })
+    .join('');
 }
 
 function renderHourChart(summary) {
