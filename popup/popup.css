@@ -79,6 +79,69 @@ body {
   outline-offset: 2px;
 }
 
+.time-hero {
+  text-align: center;
+  padding: 18px 16px 10px;
+}
+
+.time-hero__num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 34px;
+  font-weight: 600;
+  color: #E8E6E1;
+  line-height: 1;
+}
+
+.time-hero__label {
+  font-size: 10.5px;
+  color: #8A8F98;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 6px;
+}
+
+.insight-strip {
+  margin: 10px 16px 0;
+  padding: 10px 12px;
+  background: #1C2026;
+  border: 1px solid #2A2F37;
+  border-radius: 8px;
+}
+
+.insight-strip__line {
+  font-size: 11.5px;
+  color: #C7C4BC;
+  line-height: 1.45;
+}
+
+.insight-strip__line + .insight-strip__line {
+  margin-top: 4px;
+}
+
+.stale-hint {
+  display: block;
+  width: calc(100% - 32px);
+  margin: 10px 16px 0;
+  padding: 8px 10px;
+  background: transparent;
+  border: 1px dashed #2A2F37;
+  border-radius: 8px;
+  color: #F29A3C;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.stale-hint:hover {
+  border-color: #F29A3C;
+  background: rgba(242, 154, 60, 0.06);
+}
+
+.popup[data-view-mode="minimal"] .top-sites {
+  padding-top: 10px;
+}
+
 .rings-section {
   position: relative;
   display: flex;

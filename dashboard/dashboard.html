@@ -43,97 +43,203 @@
       </div>
     </div>
 
-    <main class="page__main">
-      <section class="panel settings-panel">
-        <div class="panel__head">
-          <span class="panel__title">Excluded sites</span>
-        </div>
-        <div class="exclude-form">
-          <input type="text" id="excludeDomainInput" placeholder="example.com" />
-          <button class="btn-primary" id="addExcludeBtn">Add</button>
-        </div>
-        <div id="excludeList" class="exclude-list"></div>
-      </section>
-
-      <section class="kpi-row">
-        <div class="kpi">
-          <div class="kpi__num" id="kpiTabsOpened">0</div>
-          <div class="kpi__label">tabs opened</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi__num" id="kpiPeak">0</div>
-          <div class="kpi__label">peak concurrent</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi__num" id="kpiSites">0</div>
-          <div class="kpi__label">sites visited</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi__num" id="kpiActiveTime">0h</div>
-          <div class="kpi__label">active time</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi__num" id="kpiAvgPerDay">0</div>
-          <div class="kpi__label">avg tabs / day</div>
-        </div>
-      </section>
-
-      <section class="insight-row" id="insightRow"></section>
-
-      <section class="panel">
-        <div class="panel__head">
-          <span class="panel__title">Tabs opened over time</span>
-        </div>
-        <svg id="barChart" class="bar-chart" viewBox="0 0 760 220" preserveAspectRatio="none"></svg>
-      </section>
-
-      <div class="two-col">
-        <section class="panel">
-          <div class="panel__head">
-            <span class="panel__title">Most visited sites</span>
-            <div class="sort-toggle" id="sortToggle">
-              <button class="sort-toggle__btn is-active" data-sort="activeMs">By time</button>
-              <button class="sort-toggle__btn" data-sort="visits">By visits</button>
-            </div>
+    <main class="page__main" id="dashboardRoot">
+      <section class="pulse-hero">
+        <div class="pulse-hero__rings" id="heroRingsWrap">
+          <svg id="heroRingsChart" viewBox="0 0 200 200" class="rings-chart"></svg>
+          <div class="rings-center" id="heroRingsCenter">
+            <div class="rings-center__num" id="heroTabCount">0</div>
+            <div class="rings-center__label" id="heroTabLabel">tabs today</div>
           </div>
-          <table class="site-table">
-            <thead>
-              <tr>
-                <th></th>
-                <th>Site</th>
-                <th>Visits</th>
-                <th>Active time</th>
-                <th></th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="siteTableBody"></tbody>
-          </table>
-          <div id="dashEmptyState" class="empty-state" hidden>No browsing activity recorded for this range yet.</div>
+        </div>
+        <div class="pulse-hero__time" id="heroTimeWrap" hidden>
+          <div class="pulse-hero__time-num" id="heroTimeTotal">0m</div>
+          <div class="pulse-hero__time-label" id="heroTimeLabel">time on sites today</div>
+        </div>
+        <div class="pulse-hero__stats">
+          <div class="hero-stat">
+            <div class="hero-stat__num" id="heroPeak">0</div>
+            <div class="hero-stat__label">peak open</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat__num" id="heroSites">0</div>
+            <div class="hero-stat__label">sites visited</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat__num" id="heroFocusedTime" title="">0m</div>
+            <div class="hero-stat__label">time on sites</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat__num" id="heroActiveTime" title="">0m</div>
+            <div class="hero-stat__label">active time</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel week-panel" id="weekPanel">
+        <div class="panel__head">
+          <span class="panel__title">Week over week</span>
+        </div>
+        <div id="weekInsightBody" class="week-insight-body"></div>
+      </section>
+
+      <div class="body-grid">
+        <div class="body-grid__main">
+          <section class="insight-row" id="insightRow"></section>
+
+          <section class="panel site-panel">
+            <div class="panel__head">
+              <span class="panel__title">Sites in this range</span>
+              <div class="sort-toggle" id="sortToggle">
+                <button class="sort-toggle__btn is-active" data-sort="focusedMs">By time</button>
+                <button class="sort-toggle__btn" data-sort="visits">By visits</button>
+              </div>
+            </div>
+            <table class="site-table">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Site</th>
+                  <th>Visits</th>
+                  <th>Time on site</th>
+                  <th>Active</th>
+                  <th></th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="siteTableBody"></tbody>
+            </table>
+            <div id="dashEmptyState" class="empty-state" hidden>No browsing activity recorded for this range yet.</div>
+          </section>
+
+          <section class="panel stale-panel" id="stalePanel">
+            <div class="panel__head">
+              <span class="panel__title">Stale tabs</span>
+              <span class="panel__meta" id="stalePanelMeta">Not opened in 7+ days</span>
+            </div>
+            <p class="settings-copy">
+              Tabs you haven't switched to recently. Close them yourself — nothing is removed automatically.
+            </p>
+            <div id="stalePanelBody" class="stale-panel__body"></div>
+            <div class="stale-panel__actions">
+              <button class="btn-danger" id="closeAllStaleBtn" hidden>Close all stale tabs</button>
+            </div>
+          </section>
+        </div>
+
+        <aside class="pulse-sidebar">
+          <div class="pulse-sidebar__head">
+            <span class="panel__title" id="sidebarTitle">Your pulse</span>
+            <span class="pulse-sidebar__hint" id="sidebarFromPopup" hidden>Expanded from toolbar</span>
+          </div>
+          <ul id="sidebarSitesList" class="site-list"></ul>
+          <div id="sidebarEmptyState" class="empty-state" hidden>No site activity in this range yet.</div>
+        </aside>
+      </div>
+
+      <section class="analytics-section" id="analyticsSection">
+        <section class="kpi-row kpi-row--compact">
+          <div class="kpi">
+            <div class="kpi__num" id="kpiTabsOpened">0</div>
+            <div class="kpi__label">tabs opened</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi__num" id="kpiPeak">0</div>
+            <div class="kpi__label">peak concurrent</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi__num" id="kpiAvgPerDay">0</div>
+            <div class="kpi__label">avg tabs / day</div>
+          </div>
         </section>
 
         <section class="panel">
           <div class="panel__head">
-            <span class="panel__title">Activity by hour of day</span>
+            <span class="panel__title">Tabs opened over time</span>
           </div>
-          <svg id="hourChart" class="hour-chart" viewBox="0 0 360 220" preserveAspectRatio="none"></svg>
+          <svg id="barChart" class="bar-chart" viewBox="0 0 760 220" preserveAspectRatio="none"></svg>
+        </section>
 
-          <div class="sidebar-panel">
+        <div class="two-col">
+          <section class="panel">
+            <div class="panel__head">
+              <span class="panel__title">Activity by hour of day</span>
+            </div>
+            <svg id="hourChart" class="hour-chart" viewBox="0 0 360 220" preserveAspectRatio="none"></svg>
+          </section>
+
+          <section class="panel">
             <div class="panel__head">
               <span class="panel__title">Activity by category</span>
             </div>
             <div id="categoryChart" class="category-chart"></div>
-          </div>
-        </section>
-      </div>
+          </section>
+        </div>
+      </section>
+
+      <details class="settings-panel">
+        <summary class="settings-panel__summary">Settings</summary>
+        <div class="settings-panel__body">
+          <section class="panel settings-block">
+            <div class="panel__head">
+              <span class="panel__title">Tracking</span>
+            </div>
+            <p class="settings-copy">
+              Time on site counts whenever a tab is in front. Active time additionally requires recent keyboard or
+              mouse input.
+            </p>
+            <label class="settings-field">
+              <span class="settings-field__label">Default view</span>
+              <select id="viewModeSelect">
+                <option value="time">Time on sites</option>
+                <option value="tabs">Tab activity</option>
+                <option value="minimal">Minimal</option>
+              </select>
+            </label>
+            <label class="settings-field">
+              <span class="settings-field__label">Stale tab threshold</span>
+              <select id="staleTabDaysSelect">
+                <option value="3">3 days</option>
+                <option value="7">7 days</option>
+                <option value="14">14 days</option>
+                <option value="30">30 days</option>
+              </select>
+            </label>
+            <label class="settings-field">
+              <span class="settings-field__label">Pause active-time counting after</span>
+              <select id="idleThresholdSelect">
+                <option value="60">1 minute</option>
+                <option value="180">3 minutes</option>
+                <option value="300">5 minutes</option>
+                <option value="900">15 minutes</option>
+                <option value="0">Never (same as time on site)</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="panel settings-block">
+            <div class="panel__head">
+              <span class="panel__title">Excluded sites</span>
+            </div>
+            <div class="exclude-form">
+              <input type="text" id="excludeDomainInput" placeholder="example.com" />
+              <button class="btn-primary" id="addExcludeBtn">Add</button>
+            </div>
+            <div id="excludeList" class="exclude-list"></div>
+          </section>
+        </div>
+      </details>
     </main>
 
     <footer class="page__footer">
       All data stays on this device — Tab Pulse never sends browsing data anywhere.
-      · <a href="../onboarding/privacy.html" class="footer-link">Privacy policy</a>
+      · <a href="https://mukeyshdeveloper.github.io/tab-pulse/" class="footer-link" target="_blank" rel="noopener noreferrer">Privacy policy</a>
     </footer>
   </div>
   <script src="../lib/storage.js"></script>
+  <script src="../lib/format.js"></script>
+  <script src="../lib/insights.js"></script>
+  <script src="../lib/pulse-ui.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>

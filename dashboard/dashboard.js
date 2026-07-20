@@ -1,11 +1,18 @@
 /**
- * dashboard.js — full stats view: day/week/month/custom ranges,
- * tabs-opened bar chart, hour-of-day chart, and a sortable site table.
+ * dashboard.js — full stats view with popup continuity, dual time metrics,
+ * and range-based analytics.
  */
 
 let currentRange = 'day';
-let currentSort = 'activeMs';
+let currentSort = 'focusedMs';
 let cachedData = null;
+
+const RANGE_LABELS = {
+  day: 'tabs today',
+  week: 'tabs this week',
+  month: 'tabs this month',
+  custom: 'tabs in range',
+};
 
 const CATEGORY_RULES = [
   {
@@ -14,7 +21,7 @@ const CATEGORY_RULES = [
   },
   {
     name: 'Productive',
-    match: ['docs.google.com', 'drive.google.com', 'calendar.google.com', 'notion.so', 'slack.com', 'trello.com', 'asana.com', 'figma.com', 'canva.com', 'linear.app'],
+    match: ['docs.google.com', 'drive.google.com', 'calendar.google.com', 'notion.so', 'slack.com', 'app.slack.com', 'trello.com', 'asana.com', 'figma.com', 'canva.com', 'linear.app'],
   },
   {
     name: 'Dev',
@@ -38,34 +45,6 @@ const CATEGORY_RULES = [
   },
 ];
 
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => {
-    const entities = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    };
-    return entities[char];
-  });
-}
-
-function formatDuration(ms) {
-  const totalMin = Math.round(ms / 60000);
-  if (totalMin < 1) return '<1m';
-  if (totalMin < 60) return `${totalMin}m`;
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  return m ? `${h}h ${m}m` : `${h}h`;
-}
-
-function formatDurationShort(ms) {
-  const totalHr = ms / 3600000;
-  if (totalHr < 1) return `${Math.round(ms / 60000)}m`;
-  return `${totalHr.toFixed(1)}h`;
-}
-
 function getRangeKeys(range) {
   const today = new Date();
   if (range === 'day') {
@@ -79,7 +58,7 @@ function getRangeKeys(range) {
     const start = TabPulseStore.startOfMonth(today);
     return TabPulseStore.dateRangeKeys(start, today);
   }
-  return null; // custom handled separately
+  return null;
 }
 
 function getSelectedRangeKeys() {
@@ -98,25 +77,202 @@ function shortDateLabel(key) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-function domainInitial(domain) {
-  return (domain || '?').charAt(0).toUpperCase();
+function sitesFromSummary(summary) {
+  return Object.entries(summary.sites || {}).map(([domain, stats]) => ({
+    domain,
+    ...TabPulseStore.ensureSiteStats(stats),
+  }));
+}
+
+function sumSiteField(summary, field) {
+  return Object.values(summary.sites || {}).reduce(
+    (sum, site) => sum + (TabPulseStore.ensureSiteStats(site)[field] || 0),
+    0,
+  );
+}
+
+function applyViewMode(mode) {
+  const root = document.getElementById('dashboardRoot');
+  root.dataset.viewMode = mode;
+
+  const analytics = document.getElementById('analyticsSection');
+  const weekPanel = document.getElementById('weekPanel');
+  const insightRow = document.getElementById('insightRow');
+  const ringsWrap = document.getElementById('heroRingsWrap');
+  const timeWrap = document.getElementById('heroTimeWrap');
+  const heroStats = document.querySelector('.pulse-hero__stats');
+
+  analytics.hidden = mode === 'minimal';
+  weekPanel.hidden = mode === 'minimal';
+  insightRow.hidden = mode === 'minimal';
+
+  if (mode === 'time') {
+    ringsWrap.hidden = true;
+    timeWrap.hidden = false;
+    heroStats.hidden = false;
+  } else if (mode === 'tabs') {
+    ringsWrap.hidden = false;
+    timeWrap.hidden = true;
+    heroStats.hidden = false;
+  } else {
+    ringsWrap.hidden = true;
+    timeWrap.hidden = false;
+    heroStats.hidden = true;
+  }
+}
+
+function fetchStaleTabs(staleDays) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: 'getStaleTabs', staleDays }, (response) => {
+      resolve(response || { totalStale: 0, domains: [], staleDays });
+    });
+  });
 }
 
 async function loadAndRender() {
   cachedData = cachedData || (await TabPulseStore.getAllData());
   const data = cachedData;
+  const viewMode = TabPulseStore.getViewMode(data);
+  const staleDays = TabPulseStore.getStaleTabDays(data);
+
+  applyViewMode(viewMode);
 
   const keys = getSelectedRangeKeys();
   if (!keys) return;
 
   const summary = TabPulseStore.aggregate(data, keys);
+  renderHero(summary, keys.length, viewMode);
+  renderSidebar(summary, viewMode);
+  renderWeekInsights(data);
   renderKPIs(summary, keys.length);
   renderInsights(summary, keys.length, data);
   renderBarChart(summary);
   renderCategoryChart(summary);
   renderHourChart(summary);
   renderSiteTable(summary);
+  await renderStalePanel(staleDays);
   renderExclusions(data);
+  renderSettings(data);
+}
+
+const TIME_LABELS = {
+  day: 'time on sites today',
+  week: 'time on sites this week',
+  month: 'time on sites this month',
+  custom: 'time on sites in range',
+};
+
+function renderHero(summary, numDays, viewMode) {
+  if (viewMode === 'tabs') {
+    TabPulseUI.renderRingsChart(
+      document.getElementById('heroRingsChart'),
+      summary.hourly || new Array(24).fill(0),
+    );
+  }
+
+  document.getElementById('heroTabCount').textContent = summary.tabsOpened;
+  document.getElementById('heroTabLabel').textContent =
+    RANGE_LABELS[currentRange] || 'tabs in range';
+  document.getElementById('heroPeak').textContent = summary.maxConcurrent;
+  document.getElementById('heroSites').textContent = Object.keys(summary.sites).length;
+
+  const totalFocusedMs = sumSiteField(summary, 'focusedMs');
+  const totalActiveMs = sumSiteField(summary, 'activeMs');
+
+  const focusedEl = document.getElementById('heroFocusedTime');
+  focusedEl.textContent = TabPulseFormat.formatDurationShort(totalFocusedMs);
+  focusedEl.title = TabPulseFormat.activeTimeTitle(totalActiveMs);
+
+  const activeEl = document.getElementById('heroActiveTime');
+  activeEl.textContent = TabPulseFormat.formatDurationShort(totalActiveMs);
+  activeEl.title = 'Time with recent keyboard or mouse input while the tab is in front';
+
+  const heroTimeTotal = document.getElementById('heroTimeTotal');
+  heroTimeTotal.textContent = TabPulseFormat.formatDurationShort(totalFocusedMs);
+  heroTimeTotal.title = TabPulseFormat.activeTimeTitle(totalActiveMs);
+  document.getElementById('heroTimeLabel').textContent =
+    TIME_LABELS[currentRange] || 'time on sites in range';
+
+  document.getElementById('sidebarTitle').textContent =
+    currentRange === 'day' ? 'Your pulse' : 'Top sites in range';
+}
+
+function renderSidebar(summary, viewMode) {
+  const sites = sitesFromSummary(summary);
+  const list = document.getElementById('sidebarSitesList');
+  const emptyState = document.getElementById('sidebarEmptyState');
+  TabPulseUI.renderTopSitesList(list, sites, {
+    limit: viewMode === 'minimal' ? 3 : 6,
+    sortBy: 'focusedMs',
+    showActions: false,
+    emptyState,
+    formatDuration: TabPulseFormat.formatDuration,
+    activeTimeTitle: TabPulseFormat.activeTimeTitle,
+  });
+}
+
+function renderWeekInsights(data) {
+  const container = document.getElementById('weekInsightBody');
+  const comparison = TabPulseInsights.weekOverWeek(data, { topN: 5 });
+
+  if (!comparison.hasLastWeekData) {
+    container.innerHTML =
+      '<div class="empty-inline">Week comparisons appear after you have data from the previous 7 days.</div>';
+    return;
+  }
+
+  const summaryLine = comparison.totalDelta === 0
+    ? 'Total time on sites is flat vs last week.'
+    : `Total time on sites: ${TabPulseInsights.formatDelta(comparison.totalDelta)} vs last week (${TabPulseFormat.formatDurationShort(comparison.thisWeekTotal)} this week · ${TabPulseFormat.formatDurationShort(comparison.lastWeekTotal)} last week)`;
+
+  const rows = comparison.topMovers.map((mover) => {
+    const deltaClass = mover.delta > 0 ? 'is-up' : mover.delta < 0 ? 'is-down' : '';
+    return `
+      <div class="week-row">
+        <span class="week-row__domain">${TabPulseUI.escapeHtml(mover.domain)}</span>
+        <span class="week-row__values">
+          <span>${TabPulseFormat.formatDurationShort(mover.thisMs)}</span>
+          <span class="week-row__delta ${deltaClass}">${TabPulseInsights.formatDelta(mover.delta)}</span>
+        </span>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <p class="week-summary">${TabPulseUI.escapeHtml(summaryLine)}</p>
+    <div class="week-rows">${rows || '<div class="empty-inline">No site changes vs last week.</div>'}</div>`;
+}
+
+async function renderStalePanel(staleDays) {
+  const snapshot = await fetchStaleTabs(staleDays);
+  const body = document.getElementById('stalePanelBody');
+  const meta = document.getElementById('stalePanelMeta');
+  const closeAllBtn = document.getElementById('closeAllStaleBtn');
+
+  meta.textContent = `Not opened in ${snapshot.staleDays}+ days`;
+
+  if (!snapshot.totalStale) {
+    body.innerHTML = '<div class="empty-inline">No stale tabs right now — nice and tidy.</div>';
+    closeAllBtn.hidden = true;
+    return;
+  }
+
+  body.innerHTML = snapshot.domains
+    .map((entry) => {
+      const domain = TabPulseUI.escapeHtml(entry.domain);
+      const tabLabel = entry.count === 1 ? '1 tab' : `${entry.count} tabs`;
+      return `
+        <div class="stale-row">
+          <div class="stale-row__info">
+            <span class="stale-row__domain">${domain}</span>
+            <span class="stale-row__meta">${tabLabel} · oldest ${entry.oldestDays}d</span>
+          </div>
+          <button class="row-action" data-action="close-stale-domain" data-domain="${domain}">Close stale</button>
+        </div>`;
+    })
+    .join('');
+
+  closeAllBtn.hidden = false;
+  closeAllBtn.textContent = `Close all ${snapshot.totalStale} stale tabs`;
 }
 
 function categoryForDomain(domain) {
@@ -130,22 +286,25 @@ function categoryForDomain(domain) {
 function categorySummary(summary) {
   const categories = {};
   Object.entries(summary.sites).forEach(([domain, stats]) => {
+    const site = TabPulseStore.ensureSiteStats(stats);
     const name = categoryForDomain(domain);
     if (!categories[name]) {
       categories[name] = {
         name,
         sites: 0,
         visits: 0,
+        focusedMs: 0,
         activeMs: 0,
       };
     }
     categories[name].sites += 1;
-    categories[name].visits += stats.visits || 0;
-    categories[name].activeMs += stats.activeMs || 0;
+    categories[name].visits += site.visits || 0;
+    categories[name].focusedMs += site.focusedMs || 0;
+    categories[name].activeMs += site.activeMs || 0;
   });
   return Object.values(categories).sort((a, b) => {
-    const aScore = a.activeMs || a.visits;
-    const bScore = b.activeMs || b.visits;
+    const aScore = a.focusedMs || a.visits;
+    const bScore = b.focusedMs || b.visits;
     return bScore - aScore;
   });
 }
@@ -195,12 +354,9 @@ function renderInsights(summary, numDays, data) {
     new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7),
   );
   const weekDelta = sumTabsForKeys(data, thisWeekKeys) - sumTabsForKeys(data, previousWeekKeys);
-  const topSite = TabPulseStore.topSites(summary, 1, 'activeMs')[0];
-  const totalActiveMs = Object.values(summary.sites).reduce(
-    (sum, site) => sum + site.activeMs,
-    0,
-  );
-  const avgActiveMs = numDays ? totalActiveMs / numDays : 0;
+  const topSite = TabPulseStore.topSites(summary, 1, 'focusedMs')[0];
+  const totalFocusedMs = sumSiteField(summary, 'focusedMs');
+  const avgFocusedMs = numDays ? totalFocusedMs / numDays : 0;
   const insights = [
     {
       label: 'Busiest day',
@@ -223,12 +379,14 @@ function renderInsights(summary, numDays, data) {
     },
     {
       label: 'Longest site',
-      value: topSite ? `${topSite.domain} · ${formatDuration(topSite.activeMs)}` : 'No site time yet',
+      value: topSite
+        ? `${topSite.domain} · ${TabPulseFormat.formatDuration(topSite.focusedMs)}`
+        : 'No site time yet',
       numeric: false,
     },
     {
-      label: 'Avg active / day',
-      value: formatDurationShort(avgActiveMs),
+      label: 'Avg time / day',
+      value: TabPulseFormat.formatDurationShort(avgFocusedMs),
       numeric: true,
     },
     {
@@ -248,8 +406,8 @@ function renderInsights(summary, numDays, data) {
     .map(
       (item) => `
         <div class="insight">
-          <div class="insight__label">${escapeHtml(item.label)}</div>
-          <div class="insight__value${item.numeric ? ' is-num' : ''}" title="${escapeHtml(item.value)}">${escapeHtml(item.value)}</div>
+          <div class="insight__label">${TabPulseUI.escapeHtml(item.label)}</div>
+          <div class="insight__value${item.numeric ? ' is-num' : ''}" title="${TabPulseUI.escapeHtml(item.value)}">${TabPulseUI.escapeHtml(item.value)}</div>
         </div>`,
     )
     .join('');
@@ -258,15 +416,6 @@ function renderInsights(summary, numDays, data) {
 function renderKPIs(summary, numDays) {
   document.getElementById('kpiTabsOpened').textContent = summary.tabsOpened;
   document.getElementById('kpiPeak').textContent = summary.maxConcurrent;
-  document.getElementById('kpiSites').textContent = Object.keys(
-    summary.sites,
-  ).length;
-  const totalActiveMs = Object.values(summary.sites).reduce(
-    (s, v) => s + v.activeMs,
-    0,
-  );
-  document.getElementById('kpiActiveTime').textContent =
-    formatDurationShort(totalActiveMs);
   document.getElementById('kpiAvgPerDay').textContent = numDays
     ? Math.round(summary.tabsOpened / numDays)
     : 0;
@@ -278,8 +427,8 @@ function renderBarChart(summary) {
   svg.innerHTML = '';
 
   const days = summary.days;
-  const width = 760,
-    height = 220;
+  const width = 760;
+  const height = 220;
   const padding = { top: 10, bottom: 24, left: 10, right: 10 };
   const plotW = width - padding.left - padding.right;
   const plotH = height - padding.top - padding.bottom;
@@ -349,20 +498,20 @@ function renderCategoryChart(summary) {
   }
   const maxValue = Math.max(
     1,
-    ...categories.map((category) => category.activeMs || category.visits),
+    ...categories.map((category) => category.focusedMs || category.visits),
   );
   container.innerHTML = categories
     .map((category) => {
-      const value = category.activeMs || category.visits;
+      const value = category.focusedMs || category.visits;
       const pct = Math.max(4, Math.round((value / maxValue) * 100));
       return `
         <div class="category-row">
           <div class="category-row__head">
-            <span class="category-row__name">${escapeHtml(category.name)}</span>
+            <span class="category-row__name">${TabPulseUI.escapeHtml(category.name)}</span>
             <span class="category-row__meta">
               <span>${category.sites} sites</span>
               <span>${category.visits} visits</span>
-              <span>${formatDuration(category.activeMs)}</span>
+              <span>${TabPulseFormat.formatDuration(category.focusedMs)}</span>
             </span>
           </div>
           <div class="category-row__track">
@@ -378,8 +527,8 @@ function renderHourChart(summary) {
   const ns = 'http://www.w3.org/2000/svg';
   svg.innerHTML = '';
 
-  const width = 360,
-    height = 220;
+  const width = 360;
+  const height = 220;
   const padding = { top: 10, bottom: 20, left: 6, right: 6 };
   const plotW = width - padding.left - padding.right;
   const plotH = height - padding.top - padding.bottom;
@@ -439,14 +588,15 @@ function renderSiteTable(summary) {
 
   tbody.innerHTML = sites
     .map((s) => {
-      const pct = Math.max(3, Math.round((s[currentSort] / maxVal) * 100));
-      const domain = escapeHtml(s.domain);
+      const pct = Math.max(3, Math.round(((s[currentSort] || 0) / maxVal) * 100));
+      const domain = TabPulseUI.escapeHtml(s.domain);
       return `
         <tr>
-          <td><span class="favicon-fallback">${domainInitial(s.domain)}</span></td>
+          <td><span class="favicon-fallback">${TabPulseUI.domainInitial(s.domain)}</span></td>
           <td class="domain-cell" title="${domain}">${domain}</td>
           <td class="num-cell">${s.visits}</td>
-          <td class="num-cell">${formatDuration(s.activeMs)}</td>
+          <td class="num-cell">${TabPulseFormat.formatDuration(s.focusedMs || 0)}</td>
+          <td class="num-cell num-cell--dim" title="${TabPulseUI.escapeHtml(TabPulseFormat.activeTimeTitle(s.activeMs || 0))}">${TabPulseFormat.formatDuration(s.activeMs || 0)}</td>
           <td class="bar-cell">
             <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${pct}%"></div></div>
           </td>
@@ -468,10 +618,34 @@ function renderExclusions(data) {
   }
   list.innerHTML = excluded
     .map((domain) => {
-      const safeDomain = escapeHtml(domain);
+      const safeDomain = TabPulseUI.escapeHtml(domain);
       return `<span class="exclude-chip">${safeDomain}<button data-remove-exclude="${safeDomain}" title="Remove excluded site">x</button></span>`;
     })
     .join('');
+}
+
+function renderSettings(data) {
+  const idleSelect = document.getElementById('idleThresholdSelect');
+  const idleValue = String(TabPulseStore.getIdleThresholdSeconds(data));
+  if ([...idleSelect.options].some((option) => option.value === idleValue)) {
+    idleSelect.value = idleValue;
+  }
+
+  document.getElementById('viewModeSelect').value = TabPulseStore.getViewMode(data);
+
+  const staleSelect = document.getElementById('staleTabDaysSelect');
+  const staleValue = String(TabPulseStore.getStaleTabDays(data));
+  if ([...staleSelect.options].some((option) => option.value === staleValue)) {
+    staleSelect.value = staleValue;
+  }
+}
+
+async function saveSetting(key, value) {
+  const data = await TabPulseStore.getAllData();
+  data.settings[key] = value;
+  await TabPulseStore.setAllData(data);
+  cachedData = data;
+  loadAndRender();
 }
 
 function removeDomainStats(data, domain) {
@@ -507,7 +681,6 @@ async function removeExcludedDomain(domain) {
 
 function closeDomainTabs(domain) {
   chrome.runtime.sendMessage({ type: 'closeDomainTabs', domain }, () => {
-    // The background worker owns the tab operation; dashboard stats refresh after it settles.
     setTimeout(() => {
       cachedData = null;
       loadAndRender();
@@ -548,21 +721,23 @@ function exportCsv() {
   const keys = getSelectedRangeKeys();
   if (!keys || !cachedData) return;
   const rows = [
-    ['date', 'domain', 'visits', 'activeMs', 'tabsOpened', 'tabsClosed', 'maxConcurrent'],
+    ['date', 'domain', 'visits', 'focusedMs', 'activeMs', 'tabsOpened', 'tabsClosed', 'maxConcurrent'],
   ];
   keys.forEach((key) => {
     const day = cachedData.days[key] || TabPulseStore.emptyDay();
     const sites = Object.entries(day.sites || {});
     if (sites.length === 0) {
-      rows.push([key, '', 0, 0, day.tabsOpened || 0, day.tabsClosed || 0, day.maxConcurrent || 0]);
+      rows.push([key, '', 0, 0, 0, day.tabsOpened || 0, day.tabsClosed || 0, day.maxConcurrent || 0]);
       return;
     }
     sites.forEach(([domain, stats]) => {
+      const site = TabPulseStore.ensureSiteStats(stats);
       rows.push([
         key,
         domain,
-        stats.visits || 0,
-        stats.activeMs || 0,
+        site.visits || 0,
+        site.focusedMs || 0,
+        site.activeMs || 0,
         day.tabsOpened || 0,
         day.tabsClosed || 0,
         day.maxConcurrent || 0,
@@ -591,16 +766,12 @@ function setupRangeTabs() {
           document.getElementById('customFrom').value = today;
           document.getElementById('customTo').value = today;
         }
-        loadAndRender();
-      } else {
-        loadAndRender();
       }
+      loadAndRender();
     });
   });
 
-  document
-    .getElementById('applyCustomRange')
-    .addEventListener('click', loadAndRender);
+  document.getElementById('applyCustomRange').addEventListener('click', loadAndRender);
 }
 
 function setupSortToggle() {
@@ -626,14 +797,12 @@ function setupClearData() {
   modal.addEventListener('click', (e) => {
     if (e.target === modal) modal.hidden = true;
   });
-  document
-    .getElementById('confirmClearData')
-    .addEventListener('click', async () => {
-      await TabPulseStore.clearAllData();
-      cachedData = null;
-      modal.hidden = true;
-      loadAndRender();
-    });
+  document.getElementById('confirmClearData').addEventListener('click', async () => {
+    await TabPulseStore.clearAllData();
+    cachedData = null;
+    modal.hidden = true;
+    loadAndRender();
+  });
 }
 
 function setupExports() {
@@ -659,6 +828,42 @@ function setupExclusions() {
   });
 }
 
+function setupSettings() {
+  document.getElementById('idleThresholdSelect').addEventListener('change', async (e) => {
+    await saveSetting('idleThresholdSeconds', Number(e.target.value));
+  });
+  document.getElementById('viewModeSelect').addEventListener('change', async (e) => {
+    await saveSetting('viewMode', e.target.value);
+  });
+  document.getElementById('staleTabDaysSelect').addEventListener('change', async (e) => {
+    await saveSetting('staleTabDays', Number(e.target.value));
+  });
+}
+
+function setupStaleActions() {
+  document.getElementById('stalePanelBody').addEventListener('click', (e) => {
+    const action = e.target.dataset.action;
+    const domain = e.target.dataset.domain;
+    if (action !== 'close-stale-domain' || !domain) return;
+    closeStaleTabs(domain);
+  });
+
+  document.getElementById('closeAllStaleBtn').addEventListener('click', () => {
+    closeStaleTabs();
+  });
+}
+
+function closeStaleTabs(domain) {
+  const staleDays = cachedData ? TabPulseStore.getStaleTabDays(cachedData) : 7;
+  chrome.runtime.sendMessage({
+    type: 'closeStaleTabs',
+    domain,
+    staleDays,
+  }, () => {
+    setTimeout(loadAndRender, 200);
+  });
+}
+
 function setupSiteActions() {
   document.getElementById('siteTableBody').addEventListener('click', (e) => {
     const action = e.target.dataset.action;
@@ -669,10 +874,38 @@ function setupSiteActions() {
   });
 }
 
+function applyInitialRangeFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const range = params.get('range');
+  const fromPopup = params.get('from') === 'popup';
+
+  if (fromPopup) {
+    document.getElementById('sidebarFromPopup').hidden = false;
+  }
+
+  if (!range) return;
+  const tab = document.querySelector(`.range-tab[data-range="${range}"]`);
+  if (!tab) return;
+
+  document.querySelectorAll('.range-tab').forEach((el) => el.classList.remove('is-active'));
+  tab.classList.add('is-active');
+  currentRange = range;
+  document.getElementById('customRange').hidden = currentRange !== 'custom';
+}
+
+function scrollToHashTarget() {
+  if (window.location.hash !== '#stale') return;
+  const panel = document.getElementById('stalePanel');
+  if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 setupRangeTabs();
 setupSortToggle();
 setupClearData();
 setupExports();
 setupExclusions();
+setupSettings();
+setupStaleActions();
 setupSiteActions();
-loadAndRender();
+applyInitialRangeFromUrl();
+loadAndRender().then(scrollToHashTarget);

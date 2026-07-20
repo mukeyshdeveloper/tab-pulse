@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <div class="popup">
+  <div class="popup" id="popupRoot">
     <header class="popup__header">
       <div class="brand">
         <span class="brand__mark"></span>
@@ -15,7 +15,12 @@
       <button class="icon-btn" id="openDashboard" title="Open full dashboard">⤢</button>
     </header>
 
-    <section class="rings-section">
+    <section class="time-hero" id="timeHero" hidden>
+      <div class="time-hero__num" id="timeHeroTotal">0m</div>
+      <div class="time-hero__label">time on sites today</div>
+    </section>
+
+    <section class="rings-section" id="ringsBlock">
       <svg id="ringsChart" viewBox="0 0 200 200" class="rings-chart"></svg>
       <div class="rings-center">
         <div class="rings-center__num" id="todayTabCount">0</div>
@@ -23,7 +28,7 @@
       </div>
     </section>
 
-    <section class="stat-row">
+    <section class="stat-row" id="statRow">
       <div class="stat">
         <div class="stat__num" id="statMaxConcurrent">0</div>
         <div class="stat__label">peak open</div>
@@ -33,13 +38,17 @@
         <div class="stat__label">sites visited</div>
       </div>
       <div class="stat">
-        <div class="stat__num" id="statActiveTime">0m</div>
-        <div class="stat__label">active time</div>
+        <div class="stat__num" id="statFocusedTime" title="">0m</div>
+        <div class="stat__label">time on sites</div>
       </div>
     </section>
 
+    <section class="insight-strip" id="insightStrip" hidden></section>
+
+    <button class="stale-hint" id="staleHint" type="button" hidden></button>
+
     <section class="top-sites">
-      <div class="section-label">Top sites today</div>
+      <div class="section-label" id="topSitesLabel">Top sites today</div>
       <ul id="topSitesList" class="site-list"></ul>
       <div id="emptyState" class="empty-state" hidden>No activity yet today. Browse a bit, then check back.</div>
     </section>
@@ -49,6 +58,9 @@
     </footer>
   </div>
   <script src="../lib/storage.js"></script>
+  <script src="../lib/format.js"></script>
+  <script src="../lib/insights.js"></script>
+  <script src="../lib/pulse-ui.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -1,124 +1,124 @@
 /**
- * popup.js — renders today's snapshot: rings chart of hourly tab opens,
- * quick stats, and top sites by active time.
+ * popup.js — today's snapshot with view modes, week insights, and stale-tab hint.
  */
 
-function formatDuration(ms) {
-  const totalMin = Math.round(ms / 60000);
-  if (totalMin < 1) return '<1m';
-  if (totalMin < 60) return `${totalMin}m`;
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  return m ? `${h}h ${m}m` : `${h}h`;
+function applyViewMode(mode) {
+  const root = document.getElementById('popupRoot');
+  root.dataset.viewMode = mode;
+
+  const ringsBlock = document.getElementById('ringsBlock');
+  const timeHero = document.getElementById('timeHero');
+  const statRow = document.getElementById('statRow');
+  const insightStrip = document.getElementById('insightStrip');
+  const staleHint = document.getElementById('staleHint');
+
+  const showRings = mode === 'tabs';
+  const showTimeHero = mode === 'time' || mode === 'minimal';
+  const showStats = mode === 'tabs' || mode === 'time';
+  const showInsights = mode === 'time';
+  const showStale = mode === 'time' || mode === 'tabs';
+
+  ringsBlock.hidden = !showRings;
+  timeHero.hidden = !showTimeHero;
+  statRow.hidden = !showStats;
+  if (!showInsights) insightStrip.hidden = true;
+  if (!showStale) staleHint.hidden = true;
 }
 
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => {
-    const entities = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    };
-    return entities[char];
-  });
+function renderInsightStrip(comparison) {
+  const strip = document.getElementById('insightStrip');
+  const lines = TabPulseInsights.popupInsightLines(comparison);
+  strip.innerHTML = lines
+    .map((line) => `<div class="insight-strip__line">${TabPulseUI.escapeHtml(line)}</div>`)
+    .join('');
+  strip.hidden = false;
 }
 
-function domainInitial(domain) {
-  return (domain || '?').charAt(0).toUpperCase();
-}
-
-/**
- * Draws 24 hourly arcs around a circle. Each arc's stroke length
- * (within its slice) maps to that hour's tab-open count relative to the day's max.
- */
-function renderRingsChart(svg, hourly) {
-  const ns = 'http://www.w3.org/2000/svg';
-  svg.innerHTML = '';
-  const cx = 100, cy = 100;
-  const radius = 78;
-  const trackWidth = 10;
-  const max = Math.max(1, ...hourly);
-  const sliceAngle = 360 / 24;
-  const gap = 2.2; // degrees of gap between slices
-
-  for (let h = 0; h < 24; h++) {
-    const startAngle = h * sliceAngle + gap / 2 - 90;
-    const fullSweep = sliceAngle - gap;
-
-    // track (full slice, dim)
-    const track = document.createElementNS(ns, 'path');
-    track.setAttribute('d', arcPath(cx, cy, radius, startAngle, startAngle + fullSweep));
-    track.setAttribute('class', 'ring-track');
-    track.setAttribute('stroke-width', trackWidth);
-    svg.appendChild(track);
-
-    // fill (proportional to this hour's count)
-    const value = hourly[h] || 0;
-    if (value > 0) {
-      const sweep = Math.max(fullSweep * 0.12, fullSweep * (value / max));
-      const fill = document.createElementNS(ns, 'path');
-      fill.setAttribute('d', arcPath(cx, cy, radius, startAngle, startAngle + sweep));
-      fill.setAttribute('class', 'ring-fill');
-      fill.setAttribute('stroke-width', trackWidth);
-      svg.appendChild(fill);
-    }
+function renderStaleHint(snapshot, staleDays) {
+  const hint = document.getElementById('staleHint');
+  if (!snapshot.totalStale) {
+    hint.hidden = true;
+    return;
   }
+  const label = snapshot.totalStale === 1
+    ? `1 tab not opened in ${staleDays}+ days`
+    : `${snapshot.totalStale} tabs not opened in ${staleDays}+ days`;
+  hint.textContent = `${label} · Review in dashboard`;
+  hint.hidden = false;
 }
 
-function arcPath(cx, cy, r, startDeg, endDeg) {
-  const toRad = (d) => (d * Math.PI) / 180;
-  const x1 = cx + r * Math.cos(toRad(startDeg));
-  const y1 = cy + r * Math.sin(toRad(startDeg));
-  const x2 = cx + r * Math.cos(toRad(endDeg));
-  const y2 = cy + r * Math.sin(toRad(endDeg));
-  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-  return `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}`;
+function fetchStaleTabs(staleDays) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: 'getStaleTabs', staleDays }, (response) => {
+      resolve(response || { totalStale: 0, domains: [] });
+    });
+  });
 }
 
 async function init() {
   const data = await TabPulseStore.getAllData();
+  const viewMode = TabPulseStore.getViewMode(data);
+  const staleDays = TabPulseStore.getStaleTabDays(data);
   const key = TabPulseStore.todayKey();
   const day = data.days[key] || TabPulseStore.emptyDay();
+
+  applyViewMode(viewMode);
 
   document.getElementById('todayTabCount').textContent = day.tabsOpened;
   document.getElementById('statMaxConcurrent').textContent = day.maxConcurrent || 0;
 
-  const sites = Object.entries(day.sites || {}).map(([domain, stats]) => ({ domain, ...stats }));
+  const sites = Object.entries(day.sites || {}).map(([domain, stats]) => ({
+    domain,
+    ...TabPulseStore.ensureSiteStats(stats),
+  }));
   document.getElementById('statSitesVisited').textContent = sites.length;
 
-  const totalActiveMs = sites.reduce((sum, s) => sum + (s.activeMs || 0), 0);
-  document.getElementById('statActiveTime').textContent = formatDuration(totalActiveMs);
+  const totalFocusedMs = TabPulseUI.sumFocusedMs(sites);
+  const totalActiveMs = TabPulseUI.sumActiveMs(sites);
+  const focusedText = TabPulseFormat.formatDuration(totalFocusedMs);
 
-  renderRingsChart(document.getElementById('ringsChart'), day.hourly || new Array(24).fill(0));
+  const focusedEl = document.getElementById('statFocusedTime');
+  focusedEl.textContent = focusedText;
+  focusedEl.title = TabPulseFormat.activeTimeTitle(totalActiveMs);
 
-  const top = sites.sort((a, b) => b.activeMs - a.activeMs).slice(0, 6);
+  document.getElementById('timeHeroTotal').textContent = focusedText;
+  document.getElementById('timeHeroTotal').title = TabPulseFormat.activeTimeTitle(totalActiveMs);
+
+  if (viewMode === 'tabs') {
+    TabPulseUI.renderRingsChart(
+      document.getElementById('ringsChart'),
+      day.hourly || new Array(24).fill(0),
+    );
+  }
+
+  if (viewMode === 'time') {
+    renderInsightStrip(TabPulseInsights.weekOverWeek(data));
+  }
+
+  const siteLimit = viewMode === 'minimal' ? 3 : 6;
+  document.getElementById('topSitesLabel').textContent =
+    viewMode === 'minimal' ? 'Top sites today' : 'Top sites today';
+
   const list = document.getElementById('topSitesList');
   const emptyState = document.getElementById('emptyState');
+  TabPulseUI.renderTopSitesList(list, sites, {
+    limit: siteLimit,
+    sortBy: 'focusedMs',
+    showActions: viewMode !== 'minimal',
+    emptyState,
+    formatDuration: TabPulseFormat.formatDuration,
+    activeTimeTitle: TabPulseFormat.activeTimeTitle,
+  });
 
-  if (top.length === 0) {
-    emptyState.hidden = false;
-  } else {
-    const maxMs = top[0].activeMs || 1;
-    list.innerHTML = top
-      .map((s) => {
-        const pct = Math.max(4, Math.round((s.activeMs / maxMs) * 100));
-        const domain = escapeHtml(s.domain);
-        return `
-          <li class="site-row">
-            <span class="site-row__favicon">${domainInitial(s.domain)}</span>
-            <span class="site-row__name" title="${domain}">${domain}</span>
-            <span class="site-row__bar-track"><span class="site-row__bar-fill" style="width:${pct}%"></span></span>
-            <span class="site-row__time">${formatDuration(s.activeMs)}</span>
-            <button class="site-row__action" data-domain="${domain}" title="Close open tabs for this domain">Close</button>
-          </li>`;
-      })
-      .join('');
+  if (viewMode === 'time' || viewMode === 'tabs') {
+    const staleSnapshot = await fetchStaleTabs(staleDays);
+    renderStaleHint(staleSnapshot, staleDays);
   }
 
   document.getElementById('openDashboard').addEventListener('click', openDashboard);
   document.getElementById('openDashboardFooter').addEventListener('click', openDashboard);
+  document.getElementById('staleHint').addEventListener('click', openStaleDashboard);
+
   list.addEventListener('click', (e) => {
     const domain = e.target.dataset.domain;
     if (!domain) return;
@@ -129,7 +129,15 @@ async function init() {
 }
 
 function openDashboard() {
-  chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/dashboard.html') });
+  chrome.tabs.create({
+    url: chrome.runtime.getURL('dashboard/dashboard.html?range=day&from=popup'),
+  });
+}
+
+function openStaleDashboard() {
+  chrome.tabs.create({
+    url: chrome.runtime.getURL('dashboard/dashboard.html?range=day#stale'),
+  });
 }
 
 init();
