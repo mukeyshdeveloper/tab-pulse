@@ -100,6 +100,78 @@ body {
   margin-top: 6px;
 }
 
+.session-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 4px;
+  padding: 8px 10px;
+  background: rgba(242, 154, 60, 0.08);
+  border: 1px solid rgba(242, 154, 60, 0.22);
+  border-radius: 8px;
+}
+
+.session-line__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #F29A3C;
+  box-shadow: 0 0 0 3px rgba(242, 154, 60, 0.18);
+  flex-shrink: 0;
+}
+
+.session-line__text {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11.5px;
+  color: #E8E6E1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-prompt {
+  margin: 10px 16px 0;
+  padding: 10px 12px;
+  background: #1C2026;
+  border: 1px solid #2A2F37;
+  border-radius: 8px;
+}
+
+.review-prompt__copy {
+  font-size: 12px;
+  color: #C7C4BC;
+  margin-bottom: 6px;
+}
+
+.review-prompt__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.review-prompt__link {
+  font-size: 12px;
+  font-weight: 500;
+  color: #F29A3C;
+  text-decoration: none;
+}
+.review-prompt__link:hover {
+  text-decoration: underline;
+}
+
+.review-prompt__dismiss {
+  background: transparent;
+  border: none;
+  color: #8A8F98;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+}
+.review-prompt__dismiss:hover {
+  color: #E8E6E1;
+}
+
 .insight-strip {
   margin: 10px 16px 0;
   padding: 10px 12px;

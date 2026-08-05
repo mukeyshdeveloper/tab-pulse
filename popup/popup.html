@@ -17,7 +17,12 @@
 
     <section class="time-hero" id="timeHero" hidden>
       <div class="time-hero__num" id="timeHeroTotal">0m</div>
-      <div class="time-hero__label">time on sites today</div>
+      <div class="time-hero__label">active time today</div>
+    </section>
+
+    <section class="session-line" id="sessionLine" hidden>
+      <span class="session-line__dot" aria-hidden="true"></span>
+      <span class="session-line__text" id="sessionLineText"></span>
     </section>
 
     <section class="rings-section" id="ringsBlock">
@@ -38,8 +43,8 @@
         <div class="stat__label">sites visited</div>
       </div>
       <div class="stat">
-        <div class="stat__num" id="statFocusedTime" title="">0m</div>
-        <div class="stat__label">time on sites</div>
+        <div class="stat__num" id="statActiveTime" title="">0m</div>
+        <div class="stat__label">active time</div>
       </div>
     </section>
 
@@ -51,6 +56,14 @@
       <div class="section-label" id="topSitesLabel">Top sites today</div>
       <ul id="topSitesList" class="site-list"></ul>
       <div id="emptyState" class="empty-state" hidden>No activity yet today. Browse a bit, then check back.</div>
+    </section>
+
+    <section class="review-prompt" id="reviewPrompt" hidden>
+      <div class="review-prompt__copy">Enjoying Tab Pulse?</div>
+      <div class="review-prompt__actions">
+        <a class="review-prompt__link" id="reviewPromptLink" href="#" target="_blank" rel="noopener noreferrer">Leave a review</a>
+        <button class="review-prompt__dismiss" id="reviewPromptDismiss" type="button">Not now</button>
+      </div>
     </section>
 
     <footer class="popup__footer">

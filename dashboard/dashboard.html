@@ -54,7 +54,7 @@
         </div>
         <div class="pulse-hero__time" id="heroTimeWrap" hidden>
           <div class="pulse-hero__time-num" id="heroTimeTotal">0m</div>
-          <div class="pulse-hero__time-label" id="heroTimeLabel">time on sites today</div>
+          <div class="pulse-hero__time-label" id="heroTimeLabel">active time today</div>
         </div>
         <div class="pulse-hero__stats">
           <div class="hero-stat">
@@ -66,12 +66,12 @@
             <div class="hero-stat__label">sites visited</div>
           </div>
           <div class="hero-stat">
-            <div class="hero-stat__num" id="heroFocusedTime" title="">0m</div>
-            <div class="hero-stat__label">time on sites</div>
-          </div>
-          <div class="hero-stat">
             <div class="hero-stat__num" id="heroActiveTime" title="">0m</div>
             <div class="hero-stat__label">active time</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat__num" id="heroFocusedTime" title="">0m</div>
+            <div class="hero-stat__label">time in front</div>
           </div>
         </div>
       </section>
@@ -79,8 +79,16 @@
       <section class="panel week-panel" id="weekPanel">
         <div class="panel__head">
           <span class="panel__title">Week over week</span>
+          <span class="panel__meta">Active time</span>
         </div>
         <div id="weekInsightBody" class="week-insight-body"></div>
+      </section>
+
+      <section class="panel trend-panel" id="activeTrendPanel">
+        <div class="panel__head">
+          <span class="panel__title">Active time — last 7 days</span>
+        </div>
+        <svg id="activeTrendChart" class="bar-chart" viewBox="0 0 760 220" preserveAspectRatio="none"></svg>
       </section>
 
       <div class="body-grid">
@@ -91,7 +99,7 @@
             <div class="panel__head">
               <span class="panel__title">Sites in this range</span>
               <div class="sort-toggle" id="sortToggle">
-                <button class="sort-toggle__btn is-active" data-sort="focusedMs">By time</button>
+                <button class="sort-toggle__btn is-active" data-sort="activeMs">By active time</button>
                 <button class="sort-toggle__btn" data-sort="visits">By visits</button>
               </div>
             </div>
@@ -101,8 +109,8 @@
                   <th></th>
                   <th>Site</th>
                   <th>Visits</th>
-                  <th>Time on site</th>
                   <th>Active</th>
+                  <th>In front</th>
                   <th></th>
                   <th>Actions</th>
                 </tr>
@@ -185,13 +193,13 @@
               <span class="panel__title">Tracking</span>
             </div>
             <p class="settings-copy">
-              Time on site counts whenever a tab is in front. Active time additionally requires recent keyboard or
-              mouse input.
+              Active time requires the tab in front plus recent keyboard or mouse input. Time in front counts whenever
+              the tab is focused, including idle.
             </p>
             <label class="settings-field">
               <span class="settings-field__label">Default view</span>
               <select id="viewModeSelect">
-                <option value="time">Time on sites</option>
+                <option value="time">Active time</option>
                 <option value="tabs">Tab activity</option>
                 <option value="minimal">Minimal</option>
               </select>

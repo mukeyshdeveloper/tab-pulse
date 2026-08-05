@@ -4,7 +4,7 @@
  */
 
 let currentRange = 'day';
-let currentSort = 'focusedMs';
+let currentSort = 'activeMs';
 let cachedData = null;
 
 const RANGE_LABELS = {
@@ -97,6 +97,7 @@ function applyViewMode(mode) {
 
   const analytics = document.getElementById('analyticsSection');
   const weekPanel = document.getElementById('weekPanel');
+  const activeTrendPanel = document.getElementById('activeTrendPanel');
   const insightRow = document.getElementById('insightRow');
   const ringsWrap = document.getElementById('heroRingsWrap');
   const timeWrap = document.getElementById('heroTimeWrap');
@@ -104,6 +105,7 @@ function applyViewMode(mode) {
 
   analytics.hidden = mode === 'minimal';
   weekPanel.hidden = mode === 'minimal';
+  activeTrendPanel.hidden = mode === 'minimal';
   insightRow.hidden = mode === 'minimal';
 
   if (mode === 'time') {
@@ -144,6 +146,7 @@ async function loadAndRender() {
   renderHero(summary, keys.length, viewMode);
   renderSidebar(summary, viewMode);
   renderWeekInsights(data);
+  renderActiveTrend(data);
   renderKPIs(summary, keys.length);
   renderInsights(summary, keys.length, data);
   renderBarChart(summary);
@@ -156,10 +159,10 @@ async function loadAndRender() {
 }
 
 const TIME_LABELS = {
-  day: 'time on sites today',
-  week: 'time on sites this week',
-  month: 'time on sites this month',
-  custom: 'time on sites in range',
+  day: 'active time today',
+  week: 'active time this week',
+  month: 'active time this month',
+  custom: 'active time in range',
 };
 
 function renderHero(summary, numDays, viewMode) {
@@ -179,19 +182,19 @@ function renderHero(summary, numDays, viewMode) {
   const totalFocusedMs = sumSiteField(summary, 'focusedMs');
   const totalActiveMs = sumSiteField(summary, 'activeMs');
 
-  const focusedEl = document.getElementById('heroFocusedTime');
-  focusedEl.textContent = TabPulseFormat.formatDurationShort(totalFocusedMs);
-  focusedEl.title = TabPulseFormat.activeTimeTitle(totalActiveMs);
-
   const activeEl = document.getElementById('heroActiveTime');
   activeEl.textContent = TabPulseFormat.formatDurationShort(totalActiveMs);
   activeEl.title = 'Time with recent keyboard or mouse input while the tab is in front';
 
+  const focusedEl = document.getElementById('heroFocusedTime');
+  focusedEl.textContent = TabPulseFormat.formatDurationShort(totalFocusedMs);
+  focusedEl.title = TabPulseFormat.focusedTimeTitle(totalFocusedMs);
+
   const heroTimeTotal = document.getElementById('heroTimeTotal');
-  heroTimeTotal.textContent = TabPulseFormat.formatDurationShort(totalFocusedMs);
-  heroTimeTotal.title = TabPulseFormat.activeTimeTitle(totalActiveMs);
+  heroTimeTotal.textContent = TabPulseFormat.formatDurationShort(totalActiveMs);
+  heroTimeTotal.title = TabPulseFormat.focusedTimeTitle(totalFocusedMs);
   document.getElementById('heroTimeLabel').textContent =
-    TIME_LABELS[currentRange] || 'time on sites in range';
+    TIME_LABELS[currentRange] || 'active time in range';
 
   document.getElementById('sidebarTitle').textContent =
     currentRange === 'day' ? 'Your pulse' : 'Top sites in range';
@@ -203,11 +206,94 @@ function renderSidebar(summary, viewMode) {
   const emptyState = document.getElementById('sidebarEmptyState');
   TabPulseUI.renderTopSitesList(list, sites, {
     limit: viewMode === 'minimal' ? 3 : 6,
-    sortBy: 'focusedMs',
+    sortBy: 'activeMs',
     showActions: false,
     emptyState,
     formatDuration: TabPulseFormat.formatDuration,
-    activeTimeTitle: TabPulseFormat.activeTimeTitle,
+    focusedTimeTitle: TabPulseFormat.focusedTimeTitle,
+  });
+}
+
+function last7DayKeys(referenceDate = new Date()) {
+  const end = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate(),
+  );
+  const start = new Date(end);
+  start.setDate(start.getDate() - 6);
+  return TabPulseStore.dateRangeKeys(start, end);
+}
+
+function renderActiveTrend(data) {
+  const svg = document.getElementById('activeTrendChart');
+  if (!svg) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  svg.innerHTML = '';
+
+  const keys = last7DayKeys();
+  const days = keys.map((key) => {
+    const summary = TabPulseStore.aggregate(data, [key]);
+    return {
+      date: key,
+      activeMs: sumSiteField(summary, 'activeMs'),
+    };
+  });
+
+  const width = 760;
+  const height = 220;
+  const padding = { top: 16, bottom: 24, left: 10, right: 10 };
+  const plotW = width - padding.left - padding.right;
+  const plotH = height - padding.top - padding.bottom;
+  const max = Math.max(1, ...days.map((d) => d.activeMs));
+
+  const n = days.length;
+  const gap = 10;
+  const rawBarW = (plotW - gap * (n - 1)) / n;
+  const barW = Math.max(12, Math.min(rawBarW, 64));
+  const groupW = barW * n + gap * Math.max(0, n - 1);
+  const startX = padding.left + Math.max(0, (plotW - groupW) / 2);
+
+  days.forEach((d, i) => {
+    const x = startX + i * (barW + gap);
+    const barH = (d.activeMs / max) * plotH;
+
+    const track = document.createElementNS(ns, 'rect');
+    track.setAttribute('x', x);
+    track.setAttribute('y', padding.top);
+    track.setAttribute('width', barW);
+    track.setAttribute('height', plotH);
+    track.setAttribute('class', 'bar-track');
+    track.setAttribute('rx', 2);
+    svg.appendChild(track);
+
+    const bar = document.createElementNS(ns, 'rect');
+    bar.setAttribute('x', x);
+    bar.setAttribute('y', padding.top + plotH - barH);
+    bar.setAttribute('width', barW);
+    bar.setAttribute('height', Math.max(barH, d.activeMs > 0 ? 2 : 0));
+    bar.setAttribute('class', 'bar');
+    bar.setAttribute('rx', 2);
+    const title = document.createElementNS(ns, 'title');
+    title.textContent = `${shortDateLabel(d.date)}: ${TabPulseFormat.formatDuration(d.activeMs)} active`;
+    bar.appendChild(title);
+    svg.appendChild(bar);
+
+    if (d.activeMs > 0) {
+      const valueLabel = document.createElementNS(ns, 'text');
+      valueLabel.setAttribute('x', x + barW / 2);
+      valueLabel.setAttribute('y', Math.max(14, padding.top + plotH - barH - 6));
+      valueLabel.setAttribute('class', 'bar-value-label');
+      valueLabel.textContent = TabPulseFormat.formatDurationShort(d.activeMs);
+      svg.appendChild(valueLabel);
+    }
+
+    const label = document.createElementNS(ns, 'text');
+    label.setAttribute('x', x + barW / 2);
+    label.setAttribute('y', height - 6);
+    label.setAttribute('class', 'axis-label');
+    label.textContent = shortDateLabel(d.date);
+    svg.appendChild(label);
   });
 }
 
@@ -222,8 +308,8 @@ function renderWeekInsights(data) {
   }
 
   const summaryLine = comparison.totalDelta === 0
-    ? 'Total time on sites is flat vs last week.'
-    : `Total time on sites: ${TabPulseInsights.formatDelta(comparison.totalDelta)} vs last week (${TabPulseFormat.formatDurationShort(comparison.thisWeekTotal)} this week · ${TabPulseFormat.formatDurationShort(comparison.lastWeekTotal)} last week)`;
+    ? 'Active time is flat vs last week.'
+    : `Active time: ${TabPulseInsights.formatDelta(comparison.totalDelta)} vs last week (${TabPulseFormat.formatDuration(comparison.thisWeekTotal)} this week · ${TabPulseFormat.formatDuration(comparison.lastWeekTotal)} last week)`;
 
   const rows = comparison.topMovers.map((mover) => {
     const deltaClass = mover.delta > 0 ? 'is-up' : mover.delta < 0 ? 'is-down' : '';
@@ -231,7 +317,7 @@ function renderWeekInsights(data) {
       <div class="week-row">
         <span class="week-row__domain">${TabPulseUI.escapeHtml(mover.domain)}</span>
         <span class="week-row__values">
-          <span>${TabPulseFormat.formatDurationShort(mover.thisMs)}</span>
+          <span>${TabPulseFormat.formatDuration(mover.thisMs)}</span>
           <span class="week-row__delta ${deltaClass}">${TabPulseInsights.formatDelta(mover.delta)}</span>
         </span>
       </div>`;
@@ -303,8 +389,8 @@ function categorySummary(summary) {
     categories[name].activeMs += site.activeMs || 0;
   });
   return Object.values(categories).sort((a, b) => {
-    const aScore = a.focusedMs || a.visits;
-    const bScore = b.focusedMs || b.visits;
+    const aScore = a.activeMs || a.focusedMs || a.visits;
+    const bScore = b.activeMs || b.focusedMs || b.visits;
     return bScore - aScore;
   });
 }
@@ -354,9 +440,9 @@ function renderInsights(summary, numDays, data) {
     new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7),
   );
   const weekDelta = sumTabsForKeys(data, thisWeekKeys) - sumTabsForKeys(data, previousWeekKeys);
-  const topSite = TabPulseStore.topSites(summary, 1, 'focusedMs')[0];
-  const totalFocusedMs = sumSiteField(summary, 'focusedMs');
-  const avgFocusedMs = numDays ? totalFocusedMs / numDays : 0;
+  const topSite = TabPulseStore.topSites(summary, 1, 'activeMs')[0];
+  const totalActiveMs = sumSiteField(summary, 'activeMs');
+  const avgActiveMs = numDays ? totalActiveMs / numDays : 0;
   const insights = [
     {
       label: 'Busiest day',
@@ -378,15 +464,15 @@ function renderInsights(summary, numDays, data) {
       numeric: false,
     },
     {
-      label: 'Longest site',
+      label: 'Most active site',
       value: topSite
-        ? `${topSite.domain} · ${TabPulseFormat.formatDuration(topSite.focusedMs)}`
-        : 'No site time yet',
+        ? `${topSite.domain} · ${TabPulseFormat.formatDuration(topSite.activeMs)}`
+        : 'No active time yet',
       numeric: false,
     },
     {
-      label: 'Avg time / day',
-      value: TabPulseFormat.formatDurationShort(avgFocusedMs),
+      label: 'Avg active / day',
+      value: TabPulseFormat.formatDurationShort(avgActiveMs),
       numeric: true,
     },
     {
@@ -498,11 +584,11 @@ function renderCategoryChart(summary) {
   }
   const maxValue = Math.max(
     1,
-    ...categories.map((category) => category.focusedMs || category.visits),
+    ...categories.map((category) => category.activeMs || category.focusedMs || category.visits),
   );
   container.innerHTML = categories
     .map((category) => {
-      const value = category.focusedMs || category.visits;
+      const value = category.activeMs || category.focusedMs || category.visits;
       const pct = Math.max(4, Math.round((value / maxValue) * 100));
       return `
         <div class="category-row">
@@ -511,7 +597,7 @@ function renderCategoryChart(summary) {
             <span class="category-row__meta">
               <span>${category.sites} sites</span>
               <span>${category.visits} visits</span>
-              <span>${TabPulseFormat.formatDuration(category.focusedMs)}</span>
+              <span>${TabPulseFormat.formatDuration(category.activeMs)} active</span>
             </span>
           </div>
           <div class="category-row__track">
@@ -595,8 +681,8 @@ function renderSiteTable(summary) {
           <td><span class="favicon-fallback">${TabPulseUI.domainInitial(s.domain)}</span></td>
           <td class="domain-cell" title="${domain}">${domain}</td>
           <td class="num-cell">${s.visits}</td>
-          <td class="num-cell">${TabPulseFormat.formatDuration(s.focusedMs || 0)}</td>
-          <td class="num-cell num-cell--dim" title="${TabPulseUI.escapeHtml(TabPulseFormat.activeTimeTitle(s.activeMs || 0))}">${TabPulseFormat.formatDuration(s.activeMs || 0)}</td>
+          <td class="num-cell" title="${TabPulseUI.escapeHtml(TabPulseFormat.activeTimeTitle(s.activeMs || 0))}">${TabPulseFormat.formatDuration(s.activeMs || 0)}</td>
+          <td class="num-cell num-cell--dim" title="${TabPulseUI.escapeHtml(TabPulseFormat.focusedTimeTitle(s.focusedMs || 0))}">${TabPulseFormat.formatDuration(s.focusedMs || 0)}</td>
           <td class="bar-cell">
             <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${pct}%"></div></div>
           </td>
