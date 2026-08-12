@@ -66,7 +66,12 @@ function getSelectedRangeKeys() {
     const from = document.getElementById('customFrom').value;
     const to = document.getElementById('customTo').value;
     if (!from || !to) return null;
-    return TabPulseStore.dateRangeKeys(new Date(from), new Date(to));
+    // Parse YYYY-MM-DD as local calendar dates (not UTC midnight).
+    const start = TabPulseStore.parseLocalDateInput(from);
+    const end = TabPulseStore.parseLocalDateInput(to);
+    if (!start || !end) return null;
+    if (end < start) return TabPulseStore.dateRangeKeys(end, start);
+    return TabPulseStore.dateRangeKeys(start, end);
   }
   return getRangeKeys(currentRange);
 }
@@ -126,7 +131,35 @@ function applyViewMode(mode) {
 function fetchStaleTabs(staleDays) {
   return new Promise((resolve) => {
     chrome.runtime.sendMessage({ type: 'getStaleTabs', staleDays }, (response) => {
+      if (chrome.runtime.lastError) {
+        resolve({ totalStale: 0, domains: [], staleDays });
+        return;
+      }
       resolve(response || { totalStale: 0, domains: [], staleDays });
+    });
+  });
+}
+
+function fetchCurrentSession() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: 'getCurrentSession' }, (response) => {
+      if (chrome.runtime.lastError) {
+        resolve(null);
+        return;
+      }
+      resolve(response || null);
+    });
+  });
+}
+
+function fetchTabBudgetStatus() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: 'getTabBudgetStatus' }, (response) => {
+      if (chrome.runtime.lastError) {
+        resolve(null);
+        return;
+      }
+      resolve(response || null);
     });
   });
 }
@@ -143,16 +176,34 @@ async function loadAndRender() {
   if (!keys) return;
 
   const summary = TabPulseStore.aggregate(data, keys);
+  const session = await fetchCurrentSession();
+  // Include the open segment so "today" active time matches the popup live line.
+  if (session) {
+    const liveDomain = session.domain;
+    if (
+      liveDomain &&
+      !TabPulseStore.isDomainExcluded(data, liveDomain) &&
+      keys.includes(TabPulseStore.todayKey())
+    ) {
+      if (!summary.sites[liveDomain]) {
+        summary.sites[liveDomain] = TabPulseStore.emptySiteStats();
+      }
+      summary.sites[liveDomain].activeMs += session.liveActiveMs || 0;
+      summary.sites[liveDomain].focusedMs += session.liveFocusedMs || 0;
+    }
+  }
+
   renderHero(summary, keys.length, viewMode);
   renderSidebar(summary, viewMode);
   renderWeekInsights(data);
-  renderActiveTrend(data);
+  renderActiveTrend(data, session);
   renderKPIs(summary, keys.length);
   renderInsights(summary, keys.length, data);
   renderBarChart(summary);
   renderCategoryChart(summary);
   renderHourChart(summary);
   renderSiteTable(summary);
+  await renderBudgetPanel();
   await renderStalePanel(staleDays);
   renderExclusions(data);
   renderSettings(data);
@@ -225,18 +276,27 @@ function last7DayKeys(referenceDate = new Date()) {
   return TabPulseStore.dateRangeKeys(start, end);
 }
 
-function renderActiveTrend(data) {
+function renderActiveTrend(data, session = null) {
   const svg = document.getElementById('activeTrendChart');
   if (!svg) return;
   const ns = 'http://www.w3.org/2000/svg';
   svg.innerHTML = '';
 
+  const today = TabPulseStore.todayKey();
+  const liveDomain = session && session.domain;
+  const liveActive =
+    liveDomain && !TabPulseStore.isDomainExcluded(data, liveDomain)
+      ? session.liveActiveMs || 0
+      : 0;
+
   const keys = last7DayKeys();
   const days = keys.map((key) => {
     const summary = TabPulseStore.aggregate(data, [key]);
+    let activeMs = sumSiteField(summary, 'activeMs');
+    if (key === today) activeMs += liveActive;
     return {
       date: key,
-      activeMs: sumSiteField(summary, 'activeMs'),
+      activeMs,
     };
   });
 
@@ -361,12 +421,82 @@ async function renderStalePanel(staleDays) {
   closeAllBtn.textContent = `Close all ${snapshot.totalStale} stale tabs`;
 }
 
+/**
+ * Match category patterns accurately.
+ * - "amazon." matches amazon.com / smile.amazon.com / amazon.co.uk
+ * - "github.com" matches github.com and subdomains
+ * - bare tokens like "bank" still use substring match
+ */
+function domainMatchesPattern(domain, pattern) {
+  const d = (domain || '').toLowerCase();
+  const p = (pattern || '').toLowerCase();
+  if (!d || !p) return false;
+
+  if (p.endsWith('.')) {
+    // Prefix-style brand match: "amazon." → amazon.com, amazon.co.uk, *.amazon.*
+    const base = p.slice(0, -1);
+    return (
+      d === base ||
+      d.startsWith(p) ||
+      d.includes(`.${base}.`) ||
+      d.endsWith(`.${base}`)
+    );
+  }
+
+  if (p.includes('.')) {
+    return d === p || d.endsWith(`.${p}`);
+  }
+
+  return d === p || d.includes(p);
+}
+
 function categoryForDomain(domain) {
   const normalized = (domain || '').toLowerCase();
   const rule = CATEGORY_RULES.find((category) =>
-    category.match.some((pattern) => normalized.includes(pattern)),
+    category.match.some((pattern) => domainMatchesPattern(normalized, pattern)),
   );
   return rule ? rule.name : 'Other';
+}
+
+async function renderBudgetPanel() {
+  const panel = document.getElementById('budgetPanel');
+  if (!panel) return;
+
+  const status = await fetchTabBudgetStatus();
+  if (!status || !status.enabled) {
+    panel.hidden = true;
+    return;
+  }
+
+  const open = status.open || 0;
+  const limit = status.limit || TabPulseStore.DEFAULT_TAB_BUDGET_LIMIT;
+  const pct = Math.min(100, Math.round((open / Math.max(limit, 1)) * 100));
+
+  panel.hidden = false;
+  panel.classList.toggle('is-near', !!status.near);
+  panel.classList.toggle('is-over', !!status.over);
+
+  document.getElementById('budgetPanelCount').textContent = `${open} / ${limit}`;
+  document.getElementById('budgetPanelFill').style.width =
+    `${Math.max(pct, open > 0 ? 4 : 0)}%`;
+  document.getElementById('budgetPanelMeta').textContent =
+    `${open} open · limit ${limit}`;
+
+  const statusEl = document.getElementById('budgetPanelStatus');
+  const copyEl = document.getElementById('budgetPanelCopy');
+  if (status.over) {
+    statusEl.textContent = 'Over budget';
+    copyEl.textContent =
+      'You are over your open-tab budget. Close tabs you do not need — nothing is closed automatically.';
+  } else if (status.near) {
+    statusEl.textContent = 'Near limit';
+    copyEl.textContent =
+      'Approaching your budget. The toolbar badge turns amber as a gentle nudge.';
+  } else {
+    statusEl.textContent = 'Within budget';
+    copyEl.textContent =
+      'The toolbar badge shows open tabs vs your limit. Colors shift as you near or pass it.';
+  }
 }
 
 function categorySummary(summary) {
@@ -724,6 +854,16 @@ function renderSettings(data) {
   if ([...staleSelect.options].some((option) => option.value === staleValue)) {
     staleSelect.value = staleValue;
   }
+
+  const budgetEnabled = TabPulseStore.isTabBudgetEnabled(data);
+  const budgetLimit = TabPulseStore.getTabBudgetLimit(data);
+  const enabledEl = document.getElementById('tabBudgetEnabled');
+  const limitEl = document.getElementById('tabBudgetLimit');
+  if (enabledEl) enabledEl.checked = budgetEnabled;
+  if (limitEl) {
+    limitEl.value = String(budgetLimit);
+    limitEl.disabled = !budgetEnabled;
+  }
 }
 
 async function saveSetting(key, value) {
@@ -924,6 +1064,34 @@ function setupSettings() {
   document.getElementById('staleTabDaysSelect').addEventListener('change', async (e) => {
     await saveSetting('staleTabDays', Number(e.target.value));
   });
+
+  const enabledEl = document.getElementById('tabBudgetEnabled');
+  const limitEl = document.getElementById('tabBudgetLimit');
+  if (enabledEl) {
+    enabledEl.addEventListener('change', async (e) => {
+      await saveSetting('tabBudgetEnabled', !!e.target.checked);
+    });
+  }
+  if (limitEl) {
+    const commitLimit = async () => {
+      const raw = Number(limitEl.value);
+      const clamped = Number.isFinite(raw)
+        ? Math.min(
+          TabPulseStore.MAX_TAB_BUDGET_LIMIT,
+          Math.max(TabPulseStore.MIN_TAB_BUDGET_LIMIT, Math.floor(raw)),
+        )
+        : TabPulseStore.DEFAULT_TAB_BUDGET_LIMIT;
+      limitEl.value = String(clamped);
+      await saveSetting('tabBudgetLimit', clamped);
+    };
+    limitEl.addEventListener('change', commitLimit);
+    limitEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitLimit();
+      }
+    });
+  }
 }
 
 function setupStaleActions() {
@@ -980,9 +1148,25 @@ function applyInitialRangeFromUrl() {
 }
 
 function scrollToHashTarget() {
-  if (window.location.hash !== '#stale') return;
-  const panel = document.getElementById('stalePanel');
-  if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const hash = window.location.hash;
+  if (hash === '#stale') {
+    const panel = document.getElementById('stalePanel');
+    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  if (hash === '#settings') {
+    const panel = document.getElementById('settingsPanel');
+    if (panel) {
+      panel.open = true;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const budgetBlock = document.getElementById('tabBudgetSettings');
+      if (budgetBlock) {
+        setTimeout(() => {
+          budgetBlock.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 120);
+      }
+    }
+  }
 }
 
 setupRangeTabs();

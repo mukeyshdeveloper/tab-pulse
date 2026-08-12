@@ -711,6 +711,14 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin-bottom: 12px;
+}
+
+.settings-field--row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 320px;
 }
 
 .settings-field__label {
@@ -720,7 +728,8 @@ body {
   letter-spacing: 0.04em;
 }
 
-.settings-field select {
+.settings-field select,
+.settings-field input[type="number"] {
   background: #14171C;
   border: 1px solid #2A2F37;
   color: #E8E6E1;
@@ -729,6 +738,85 @@ body {
   font-family: inherit;
   font-size: 13px;
   max-width: 320px;
+}
+
+.settings-field input[type="number"] {
+  font-family: 'IBM Plex Mono', monospace;
+  width: 120px;
+}
+
+.settings-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #F29A3C;
+}
+
+.budget-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.budget-panel__stats {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.budget-panel__num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 22px;
+  font-weight: 600;
+  color: #E8E6E1;
+}
+
+.budget-panel.is-near .budget-panel__num {
+  color: #E8A020;
+}
+
+.budget-panel.is-over .budget-panel__num {
+  color: #E05C4A;
+}
+
+.budget-panel__status {
+  font-size: 12px;
+  color: #8A8F98;
+}
+
+.budget-panel.is-near .budget-panel__status {
+  color: #E8A020;
+}
+
+.budget-panel.is-over .budget-panel__status {
+  color: #E05C4A;
+}
+
+.budget-panel__track {
+  height: 8px;
+  border-radius: 999px;
+  background: #2A2F37;
+  overflow: hidden;
+}
+
+.budget-panel__fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: #F29A3C;
+  transition: width 0.2s ease;
+}
+
+.budget-panel.is-near .budget-panel__fill {
+  background: #E8A020;
+}
+
+.budget-panel.is-over .budget-panel__fill {
+  background: #E05C4A;
+}
+
+.budget-panel__copy {
+  margin-bottom: 0;
 }
 
 .site-table .num-cell--dim {

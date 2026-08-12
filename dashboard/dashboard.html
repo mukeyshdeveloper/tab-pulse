@@ -120,6 +120,25 @@
             <div id="dashEmptyState" class="empty-state" hidden>No browsing activity recorded for this range yet.</div>
           </section>
 
+          <section class="panel budget-panel" id="budgetPanel" hidden>
+            <div class="panel__head">
+              <span class="panel__title">Tab budget</span>
+              <span class="panel__meta" id="budgetPanelMeta">Open tabs vs limit</span>
+            </div>
+            <div class="budget-panel__body">
+              <div class="budget-panel__stats">
+                <div class="budget-panel__num" id="budgetPanelCount">0 / 0</div>
+                <div class="budget-panel__status" id="budgetPanelStatus">Within budget</div>
+              </div>
+              <div class="budget-panel__track">
+                <div class="budget-panel__fill" id="budgetPanelFill" style="width:0%"></div>
+              </div>
+              <p class="settings-copy budget-panel__copy" id="budgetPanelCopy">
+                The toolbar badge shows how many tabs you have open. Colors shift as you near or pass your limit.
+              </p>
+            </div>
+          </section>
+
           <section class="panel stale-panel" id="stalePanel">
             <div class="panel__head">
               <span class="panel__title">Stale tabs</span>
@@ -185,7 +204,7 @@
         </div>
       </section>
 
-      <details class="settings-panel">
+      <details class="settings-panel" id="settingsPanel">
         <summary class="settings-panel__summary">Settings</summary>
         <div class="settings-panel__body">
           <section class="panel settings-block">
@@ -222,6 +241,31 @@
                 <option value="900">15 minutes</option>
                 <option value="0">Never (same as time on site)</option>
               </select>
+            </label>
+          </section>
+
+          <section class="panel settings-block" id="tabBudgetSettings">
+            <div class="panel__head">
+              <span class="panel__title">Tab budget</span>
+            </div>
+            <p class="settings-copy">
+              Soft limit on how many tabs you keep open. The toolbar badge shows open tabs and changes color as you near
+              or pass the limit. Nothing closes automatically.
+            </p>
+            <label class="settings-field settings-field--row">
+              <span class="settings-field__label">Enable tab budget</span>
+              <input type="checkbox" id="tabBudgetEnabled" />
+            </label>
+            <label class="settings-field">
+              <span class="settings-field__label">Max open tabs</span>
+              <input
+                type="number"
+                id="tabBudgetLimit"
+                min="5"
+                max="200"
+                step="1"
+                value="25"
+              />
             </label>
           </section>
 

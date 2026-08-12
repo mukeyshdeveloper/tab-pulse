@@ -1,11 +1,17 @@
 /**
- * popup.js — today's snapshot with view modes, live session, week insights.
+ * popup.js — today's snapshot with view modes, live session, week insights,
+ * and optional Tab Budget meter.
  */
 
 // Published Chrome Web Store listing (not chrome.runtime.id — that differs for
 // load-unpacked builds and omits the name slug, which breaks the reviews page).
 const CHROME_WEB_STORE_REVIEWS_URL =
   'https://chromewebstore.google.com/detail/tab-pulse-%E2%80%94-tab-site-acti/kbkagnfeadfboconlhmnmbffcaecdcgl/reviews';
+
+/** Stored day totals; live session segments are added on top for display accuracy. */
+let baseActiveMs = 0;
+let baseFocusedMs = 0;
+let liveTickTimer = null;
 
 function applyViewMode(mode) {
   const root = document.getElementById('popupRoot');
@@ -17,6 +23,7 @@ function applyViewMode(mode) {
   const insightStrip = document.getElementById('insightStrip');
   const staleHint = document.getElementById('staleHint');
   const sessionLine = document.getElementById('sessionLine');
+  const budgetBar = document.getElementById('budgetBar');
 
   const showRings = mode === 'tabs';
   const showTimeHero = mode === 'time' || mode === 'minimal';
@@ -24,6 +31,8 @@ function applyViewMode(mode) {
   const showInsights = mode === 'time';
   const showStale = mode === 'time' || mode === 'tabs';
   const showSession = mode === 'time' || mode === 'minimal';
+  // Budget is glanceable in every mode when enabled (renderBudgetBar sets hidden).
+  const showBudget = true;
 
   ringsBlock.hidden = !showRings;
   timeHero.hidden = !showTimeHero;
@@ -31,6 +40,7 @@ function applyViewMode(mode) {
   if (!showInsights) insightStrip.hidden = true;
   if (!showStale) staleHint.hidden = true;
   if (!showSession) sessionLine.hidden = true;
+  if (!showBudget) budgetBar.hidden = true;
 }
 
 function renderInsightStrip(comparison) {
@@ -58,6 +68,10 @@ function renderStaleHint(snapshot, staleDays) {
 function fetchStaleTabs(staleDays) {
   return new Promise((resolve) => {
     chrome.runtime.sendMessage({ type: 'getStaleTabs', staleDays }, (response) => {
+      if (chrome.runtime.lastError) {
+        resolve({ totalStale: 0, domains: [] });
+        return;
+      }
       resolve(response || { totalStale: 0, domains: [] });
     });
   });
@@ -66,6 +80,18 @@ function fetchStaleTabs(staleDays) {
 function fetchCurrentSession() {
   return new Promise((resolve) => {
     chrome.runtime.sendMessage({ type: 'getCurrentSession' }, (response) => {
+      if (chrome.runtime.lastError) {
+        resolve(null);
+        return;
+      }
+      resolve(response || null);
+    });
+  });
+}
+
+function fetchTabBudgetStatus() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: 'getTabBudgetStatus' }, (response) => {
       if (chrome.runtime.lastError) {
         resolve(null);
         return;
@@ -105,6 +131,56 @@ function renderSessionLine(session) {
   line.hidden = false;
 }
 
+function applyLiveTotals(session) {
+  const liveActive = session ? session.liveActiveMs || 0 : 0;
+  const liveFocused = session ? session.liveFocusedMs || 0 : 0;
+  const totalActiveMs = baseActiveMs + liveActive;
+  const totalFocusedMs = baseFocusedMs + liveFocused;
+  const activeText = TabPulseFormat.formatDuration(totalActiveMs);
+
+  const activeEl = document.getElementById('statActiveTime');
+  activeEl.textContent = activeText;
+  activeEl.title = TabPulseFormat.focusedTimeTitle(totalFocusedMs);
+
+  document.getElementById('timeHeroTotal').textContent = activeText;
+  document.getElementById('timeHeroTotal').title =
+    TabPulseFormat.focusedTimeTitle(totalFocusedMs);
+}
+
+function renderBudgetBar(status) {
+  const bar = document.getElementById('budgetBar');
+  if (!status || !status.enabled) {
+    bar.hidden = true;
+    return;
+  }
+
+  const open = status.open || 0;
+  const limit = status.limit || TabPulseStore.DEFAULT_TAB_BUDGET_LIMIT;
+  const pct = Math.min(100, Math.round((open / Math.max(limit, 1)) * 100));
+
+  bar.hidden = false;
+  bar.classList.toggle('is-near', !!status.near);
+  bar.classList.toggle('is-over', !!status.over);
+
+  document.getElementById('budgetCount').textContent = `${open} / ${limit}`;
+  document.getElementById('budgetFill').style.width = `${Math.max(pct, open > 0 ? 4 : 0)}%`;
+
+  const hint = document.getElementById('budgetHint');
+  if (status.over) {
+    const overBy = open - limit;
+    hint.textContent = overBy === 1
+      ? '1 tab over budget — close a few to free headspace.'
+      : `${overBy} tabs over budget — close a few to free headspace.`;
+  } else if (status.near) {
+    const left = status.remaining;
+    hint.textContent = left === 1
+      ? '1 tab left before you hit your budget.'
+      : `${left} tabs left before you hit your budget.`;
+  } else {
+    hint.textContent = 'Toolbar badge shows open tabs vs your limit.';
+  }
+}
+
 function renderReviewPrompt(data) {
   const prompt = document.getElementById('reviewPrompt');
   if (!TabPulseStore.shouldShowReviewPrompt(data)) {
@@ -123,34 +199,37 @@ async function dismissReviewPrompt() {
   document.getElementById('reviewPrompt').hidden = true;
 }
 
+async function refreshLiveUi() {
+  const session = await fetchCurrentSession();
+  renderSessionLine(session);
+  applyLiveTotals(session);
+  const budget = await fetchTabBudgetStatus();
+  renderBudgetBar(budget);
+}
+
 async function init() {
   const data = await TabPulseStore.getAllData();
   const viewMode = TabPulseStore.getViewMode(data);
   const staleDays = TabPulseStore.getStaleTabDays(data);
   const key = TabPulseStore.todayKey();
   const day = data.days[key] || TabPulseStore.emptyDay();
+  const excluded = new Set(data.settings.excludedDomains || []);
 
   applyViewMode(viewMode);
 
   document.getElementById('todayTabCount').textContent = day.tabsOpened;
   document.getElementById('statMaxConcurrent').textContent = day.maxConcurrent || 0;
 
-  const sites = Object.entries(day.sites || {}).map(([domain, stats]) => ({
-    domain,
-    ...TabPulseStore.ensureSiteStats(stats),
-  }));
+  const sites = Object.entries(day.sites || {})
+    .filter(([domain]) => !excluded.has(domain))
+    .map(([domain, stats]) => ({
+      domain,
+      ...TabPulseStore.ensureSiteStats(stats),
+    }));
   document.getElementById('statSitesVisited').textContent = sites.length;
 
-  const totalFocusedMs = TabPulseUI.sumFocusedMs(sites);
-  const totalActiveMs = TabPulseUI.sumActiveMs(sites);
-  const activeText = TabPulseFormat.formatDuration(totalActiveMs);
-
-  const activeEl = document.getElementById('statActiveTime');
-  activeEl.textContent = activeText;
-  activeEl.title = TabPulseFormat.focusedTimeTitle(totalFocusedMs);
-
-  document.getElementById('timeHeroTotal').textContent = activeText;
-  document.getElementById('timeHeroTotal').title = TabPulseFormat.focusedTimeTitle(totalFocusedMs);
+  baseFocusedMs = TabPulseUI.sumFocusedMs(sites);
+  baseActiveMs = TabPulseUI.sumActiveMs(sites);
 
   if (viewMode === 'tabs') {
     TabPulseUI.renderRingsChart(
@@ -177,8 +256,7 @@ async function init() {
     focusedTimeTitle: TabPulseFormat.focusedTimeTitle,
   });
 
-  const session = await fetchCurrentSession();
-  renderSessionLine(session);
+  await refreshLiveUi();
 
   if (viewMode === 'time' || viewMode === 'tabs') {
     const staleSnapshot = await fetchStaleTabs(staleDays);
@@ -187,9 +265,13 @@ async function init() {
 
   renderReviewPrompt(data);
 
+  // Tick live session + budget while the popup is open (closed with the popup).
+  liveTickTimer = setInterval(refreshLiveUi, 1000);
+
   document.getElementById('openDashboard').addEventListener('click', openDashboard);
   document.getElementById('openDashboardFooter').addEventListener('click', openDashboard);
   document.getElementById('staleHint').addEventListener('click', openStaleDashboard);
+  document.getElementById('budgetBar').addEventListener('click', openBudgetSettings);
   document.getElementById('reviewPromptDismiss').addEventListener('click', dismissReviewPrompt);
 
   list.addEventListener('click', (e) => {
@@ -210,6 +292,12 @@ function openDashboard() {
 function openStaleDashboard() {
   chrome.tabs.create({
     url: chrome.runtime.getURL('dashboard/dashboard.html?range=day#stale'),
+  });
+}
+
+function openBudgetSettings() {
+  chrome.tabs.create({
+    url: chrome.runtime.getURL('dashboard/dashboard.html?range=day#settings'),
   });
 }
 

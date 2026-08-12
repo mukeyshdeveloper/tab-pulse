@@ -36,6 +36,7 @@ Core tracking and dashboard — the store hook and review engine.
 - Built-in category chart, insights, exclude list
 - Close tabs per domain (user-initiated)
 - CSV export for selected range
+- Tab Budget (soft open-tab limit + badge nudge)
 - Clear all data, 100% local storage
 
 ### Free limits (gentle — introduced with Pro launch)
@@ -122,7 +123,7 @@ Target: **$2.99/month** or **$29/year**.
 |--------|--------|-------------|
 | Tab Pulse Focus (limits + snooze) | Planned | Yes — core Pro |
 | Pulse Sessions (save/restore tab sets) | Planned | Include in Pro |
-| Tab Budget (max open tabs nudge) | Exploratory | Pro or free teaser |
+| Tab Budget (max open tabs nudge) | Shipped free (v1.3) | Free teaser; keep free |
 
 Only ship a **standalone** extension if Pro bundle doesn't cover the use case.
 

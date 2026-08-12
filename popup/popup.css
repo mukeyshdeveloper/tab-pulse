@@ -210,6 +210,93 @@ body {
   background: rgba(242, 154, 60, 0.06);
 }
 
+.budget-bar {
+  margin: 10px 16px 0;
+  padding: 10px 12px;
+  background: #1C2026;
+  border: 1px solid #2A2F37;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.budget-bar:hover {
+  border-color: rgba(242, 154, 60, 0.45);
+}
+
+.budget-bar.is-near {
+  border-color: rgba(232, 160, 32, 0.45);
+}
+
+.budget-bar.is-over {
+  border-color: rgba(224, 92, 74, 0.55);
+  background: rgba(224, 92, 74, 0.08);
+}
+
+.budget-bar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.budget-bar__label {
+  font-size: 11px;
+  color: #8A8F98;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.budget-bar__count {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #E8E6E1;
+}
+
+.budget-bar.is-near .budget-bar__count {
+  color: #E8A020;
+}
+
+.budget-bar.is-over .budget-bar__count {
+  color: #E05C4A;
+}
+
+.budget-bar__track {
+  height: 6px;
+  border-radius: 999px;
+  background: #2A2F37;
+  overflow: hidden;
+}
+
+.budget-bar__fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: #F29A3C;
+  transition: width 0.2s ease;
+}
+
+.budget-bar.is-near .budget-bar__fill {
+  background: #E8A020;
+}
+
+.budget-bar.is-over .budget-bar__fill {
+  background: #E05C4A;
+}
+
+.budget-bar__hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #8A8F98;
+  line-height: 1.35;
+  min-height: 1.35em;
+}
+
+.budget-bar.is-over .budget-bar__hint {
+  color: #E05C4A;
+}
+
 .popup[data-view-mode="minimal"] .top-sites {
   padding-top: 10px;
 }
